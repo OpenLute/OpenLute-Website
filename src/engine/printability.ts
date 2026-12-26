@@ -1,8 +1,10 @@
 /**
- * Print-bed fit from estimated part bounding boxes, with Z rotation.
+ * Print-bed fit from estimated part footprints, with Z rotation.
  * Bed-fit math matches openlute-freecad `openlute/printability.py`.
- * Part sizes are estimated from derived parameters (no STL / FreeCAD here).
+ * Part silhouettes are derived from LuteParams and the body B-spline
+ * (no STL / FreeCAD here).
  */
+import { sampleOutlineSide } from "./outline";
 import type { LuteParams } from "./types";
 
 export const DEFAULT_BED = [305, 305, 280] as const;
@@ -16,6 +18,8 @@ export interface PartBox {
   readonly name: string;
   readonly size: { readonly x: number; readonly y: number; readonly z: number };
   readonly cornersXY: readonly Point2[];
+  /** Body / taper centreline in the same XY frame as `cornersXY`. */
+  readonly centreline?: readonly [Point2, Point2];
 }
 
 export interface PartFit {
@@ -155,17 +159,230 @@ export function bestFootprint(
   };
 }
 
-function box(name: string, x: number, y: number, z: number): PartBox {
+const OUTLINE_SAMPLES = 65;
+const TIP_CAP_SAMPLES = 10;
+const ROUND_SAMPLES = 6;
+
+function almostEqual(a: number, b: number, eps: number = 1e-9): boolean {
+  return Math.abs(a - b) <= eps;
+}
+
+function samePoint(a: Point2, b: Point2): boolean {
+  return almostEqual(a[0], b[0]) && almostEqual(a[1], b[1]);
+}
+
+function signedArea(points: readonly Point2[]): number {
+  let area = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    if (a === undefined || b === undefined) {
+      continue;
+    }
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  return area / 2;
+}
+
+function dedupePolygon(points: readonly Point2[]): Point2[] {
+  const cleaned: Point2[] = [];
+  for (const point of points) {
+    const prev = cleaned[cleaned.length - 1];
+    if (prev !== undefined && samePoint(prev, point)) {
+      continue;
+    }
+    cleaned.push(point);
+  }
+  if (cleaned.length >= 2) {
+    const first = cleaned[0];
+    const last = cleaned[cleaned.length - 1];
+    if (first !== undefined && last !== undefined && samePoint(first, last)) {
+      cleaned.pop();
+    }
+  }
+  return cleaned;
+}
+
+/** Drop consecutive duplicates and force counter-clockwise winding. */
+function cleanPolygon(points: readonly Point2[]): Point2[] {
+  const cleaned = dedupePolygon(points);
+  if (cleaned.length >= 3 && signedArea(cleaned) < 0) {
+    cleaned.reverse();
+  }
+  return cleaned;
+}
+
+function boundsSize(points: readonly Point2[]): { x: number; y: number } {
+  const bounds = boundsOf(points);
+  return { x: bounds.maxX - bounds.minX, y: bounds.maxY - bounds.minY };
+}
+
+function partFromPolygon(
+  name: string,
+  cornersXY: readonly Point2[],
+  z: number,
+  size?: { readonly x: number; readonly y: number; readonly z: number },
+  centreline?: readonly [Point2, Point2],
+): PartBox {
+  const cleaned = cleanPolygon(cornersXY);
+  const span = boundsSize(cleaned);
   return {
     name,
-    size: { x, y, z },
-    cornersXY: [
+    size: size ?? { x: span.x, y: span.y, z },
+    cornersXY: cleaned,
+    centreline,
+  };
+}
+
+function box(name: string, x: number, y: number, z: number): PartBox {
+  return partFromPolygon(
+    name,
+    [
       [0, 0],
       [x, 0],
       [x, y],
       [0, y],
     ],
-  };
+    z,
+    { x, y, z },
+    [
+      [0, y / 2],
+      [x, y / 2],
+    ],
+  );
+}
+
+function trapezoid(
+  name: string,
+  length: number,
+  halfStart: number,
+  halfEnd: number,
+  z: number,
+): PartBox {
+  return partFromPolygon(
+    name,
+    [
+      [0, -halfStart],
+      [length, -halfEnd],
+      [length, halfEnd],
+      [0, halfStart],
+    ],
+    z,
+    undefined,
+    [
+      [0, 0],
+      [length, 0],
+    ],
+  );
+}
+
+function outlineSideXY(p: LuteParams): Point2[] {
+  return sampleOutlineSide(p.body_length, p.body_width, OUTLINE_SAMPLES).map(
+    (point) => [point.x, point.y] as Point2,
+  );
+}
+
+function interpolateSideY(side: readonly Point2[], x: number): number {
+  const first = side[0];
+  const last = side[side.length - 1];
+  if (first === undefined || last === undefined) {
+    return 0;
+  }
+  if (x <= first[0]) {
+    return first[1];
+  }
+  if (x >= last[0]) {
+    return last[1];
+  }
+  for (let i = 1; i < side.length; i += 1) {
+    const a = side[i - 1];
+    const b = side[i];
+    if (a === undefined || b === undefined) {
+      continue;
+    }
+    if (x >= a[0] && x <= b[0]) {
+      const span = b[0] - a[0];
+      const t = span === 0 ? 0 : (x - a[0]) / span;
+      return a[1] + t * (b[1] - a[1]);
+    }
+  }
+  return last[1];
+}
+
+/**
+ * Closed body contour clipped to `x ∈ [x0, x1]`. When `x1` extends past
+ * `body_length`, a cosine cap continues the outline through `bowl_tip_run`.
+ */
+function clipBodyContour(
+  p: LuteParams,
+  x0: number,
+  x1: number,
+  extendTip: boolean,
+): Point2[] {
+  const side = outlineSideXY(p);
+  const bodyEnd = p.body_length;
+  const clipEnd = Math.min(x1, bodyEnd);
+  const y0 = interpolateSideY(side, x0);
+  const y1 = interpolateSideY(side, clipEnd);
+  const plus: Point2[] = [[x0, y0]];
+  for (const point of side) {
+    if (point[0] > x0 + 1e-9 && point[0] < clipEnd - 1e-9) {
+      plus.push(point);
+    }
+  }
+  plus.push([clipEnd, y1]);
+
+  const tipRun = extendTip ? Math.max(x1 - bodyEnd, 0) : 0;
+  const outline: Point2[] = [[x0, -y0]];
+  for (let i = 1; i < plus.length - 1; i += 1) {
+    const point = plus[i];
+    if (point === undefined) {
+      continue;
+    }
+    outline.push([point[0], -point[1]]);
+  }
+  outline.push([clipEnd, -y1]);
+  if (tipRun > 1e-9) {
+    for (let i = 1; i <= TIP_CAP_SAMPLES; i += 1) {
+      const t = i / TIP_CAP_SAMPLES;
+      outline.push([bodyEnd + t * tipRun, -y1 * Math.cos((t * Math.PI) / 2)]);
+    }
+    for (let i = TIP_CAP_SAMPLES - 1; i >= 1; i -= 1) {
+      const t = i / TIP_CAP_SAMPLES;
+      outline.push([bodyEnd + t * tipRun, y1 * Math.cos((t * Math.PI) / 2)]);
+    }
+  }
+  outline.push([clipEnd, y1]);
+  for (let i = plus.length - 2; i >= 1; i -= 1) {
+    const point = plus[i];
+    if (point === undefined) {
+      continue;
+    }
+    outline.push(point);
+  }
+  outline.push([x0, y0]);
+  return cleanPolygon(outline);
+}
+
+function bodyPart(
+  name: string,
+  p: LuteParams,
+  x0: number,
+  x1: number,
+  z: number,
+  sizeX: number,
+  extendTip: boolean,
+): PartBox {
+  return partFromPolygon(
+    name,
+    clipBodyContour(p, x0, x1, extendTip),
+    z,
+    { x: sizeX, y: p.body_width, z },
+    [
+      [x0, 0],
+      [x1, 0],
+    ],
+  );
 }
 
 function braceBox(p: LuteParams, prefix: string, name: string): PartBox {
@@ -180,63 +397,167 @@ function braceBox(p: LuteParams, prefix: string, name: string): PartBox {
   const ny = ux;
   const hl = length / 2;
   const ht = p.brace_thickness / 2;
-  const corners: Point2[] = [];
-  for (const s of [-hl, hl]) {
-    for (const t of [ht, -ht]) {
-      corners.push([cx + ux * s + nx * t, cy + uy * s + ny * t]);
-    }
-  }
-  const xs = corners.map((c) => c[0]);
-  const ys = corners.map((c) => c[1]);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  return {
+  const strip: Point2[] = [
+    [cx + ux * -hl + nx * ht, cy + uy * -hl + ny * ht],
+    [cx + ux * hl + nx * ht, cy + uy * hl + ny * ht],
+    [cx + ux * hl + nx * -ht, cy + uy * hl + ny * -ht],
+    [cx + ux * -hl + nx * -ht, cy + uy * -hl + ny * -ht],
+  ];
+  const span = boundsSize(strip);
+  return partFromPolygon(
     name,
-    size: { x: maxX - minX, y: maxY - minY, z: p.brace_height },
-    cornersXY: corners,
+    strip,
+    p.brace_height,
+    {
+      x: span.x,
+      y: span.y,
+      z: p.brace_height,
+    },
+    [
+      [cx + ux * -hl, cy + uy * -hl],
+      [cx + ux * hl, cy + uy * hl],
+    ],
+  );
+}
+
+function strapHandlePolygon(p: LuteParams): PartBox {
+  const length = p.strap_length;
+  const half = p.strap_half_width;
+  const post = Math.min(p.strap_post_half_w, half);
+  const radius = Math.min(p.strap_end_r, post, length / 3);
+  const plate = Math.min(p.strap_plate_t, length / 3);
+  const y0 = 0;
+  const y1 = 2 * half;
+  const mid = half;
+  const corners: Point2[] = [];
+
+  const addArc = (
+    cx: number,
+    cy: number,
+    r: number,
+    start: number,
+    sweep: number,
+  ): void => {
+    for (let i = 0; i <= ROUND_SAMPLES; i += 1) {
+      const t = start + (i / ROUND_SAMPLES) * sweep;
+      corners.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+    }
   };
+
+  corners.push([0, y0]);
+  corners.push([plate, y0]);
+  corners.push([plate, mid - post]);
+  corners.push([length - radius, mid - post]);
+  addArc(length - radius, mid - post + radius, radius, -Math.PI / 2, Math.PI / 2);
+  corners.push([length, mid + post - radius]);
+  addArc(length - radius, mid + post - radius, radius, 0, Math.PI / 2);
+  corners.push([plate, mid + post]);
+  corners.push([plate, y1]);
+  corners.push([0, y1]);
+
+  return partFromPolygon(
+    "StrapHandle",
+    corners,
+    2 * p.strap_half_height,
+    { x: length, y: 2 * half, z: 2 * p.strap_half_height },
+    [
+      [0, mid],
+      [length, mid],
+    ],
+  );
+}
+
+function pegboxPolygon(p: LuteParams): PartBox {
+  // The pegbox is printed on its bottom face. Side walls taper in Z from
+  // pegbox_half_bottom to pegbox_half_top, so the bed silhouette is the
+  // widest section: a depth × width rectangle with a front-plate rebate.
+  const depth = p.pegbox_depth;
+  const halfBottom = p.pegbox_half_bottom;
+  const halfTop = p.pegbox_half_top;
+  const plate = Math.min(Math.max(depth * p.pegbox_plate_ratio, 0), depth);
+  const back = Math.max(depth - plate, 0);
+  return partFromPolygon(
+    "Pegbox",
+    [
+      [0, -halfBottom],
+      [back, -halfBottom],
+      [back, -halfTop],
+      [depth, -halfTop],
+      [depth, halfTop],
+      [back, halfTop],
+      [back, halfBottom],
+      [0, halfBottom],
+    ],
+    p.pegbox_length,
+    { x: depth, y: p.pegbox_width, z: p.pegbox_length },
+    [
+      [0, 0],
+      [depth, 0],
+    ],
+  );
 }
 
 /**
- * Conservative AABB estimates for the 16 printed parts, in the as-built
+ * 2D print-bed silhouettes for the 16 printed parts, in the as-built
  * orientation (Z rotation is applied later by the bed-fit check).
  */
 export function estimateParts(p: LuteParams): PartBox[] {
   const boardZ = p.soundboard_thickness + p.brace_height;
   const bowlZ = p.body_width / 2 + p.bowl_wall;
   const neckZ = p.neck_base_z + Math.max(p.neck_height_heel, p.neck_height_end);
-  const nut = {
-    x: p.nut_length,
-    y: 2 * Math.max(p.nut_half_back, p.nut_half_front),
-    z: p.nut_height + p.fretboard_thickness,
-  };
+  const bowlEnd = p.body_length + Math.max(p.bowl_tip_run, 0);
 
   return [
-    box("SoundboardBottom", p.soundboard_split_x, p.body_width, boardZ),
-    box(
+    bodyPart(
+      "SoundboardBottom",
+      p,
+      0,
+      p.soundboard_split_x,
+      boardZ,
+      p.soundboard_split_x,
+      false,
+    ),
+    bodyPart(
       "SoundboardTop",
-      p.body_length - p.soundboard_split_x,
-      p.body_width,
+      p,
+      p.soundboard_split_x,
+      p.body_length,
       boardZ + p.bridge_height,
+      p.body_length - p.soundboard_split_x,
+      false,
     ),
-    box("BowlBottom", p.bowl_split_x, p.body_width, bowlZ),
-    box(
+    bodyPart("BowlBottom", p, 0, p.bowl_split_x, bowlZ, p.bowl_split_x, false),
+    bodyPart(
       "BowlTop",
-      p.body_length + p.bowl_tip_run - p.bowl_split_x,
-      p.body_width,
+      p,
+      p.bowl_split_x,
+      bowlEnd,
       bowlZ,
+      bowlEnd - p.bowl_split_x,
+      true,
     ),
-    box("Neck", p.neck_length, p.neck_width_heel, neckZ),
-    box("Pegbox", p.pegbox_depth, p.pegbox_width, p.pegbox_length),
-    box(
+    trapezoid(
+      "Neck",
+      p.neck_length,
+      p.neck_width_heel / 2,
+      p.neck_width_end / 2,
+      neckZ,
+    ),
+    pegboxPolygon(p),
+    trapezoid(
       "Fretboard",
       p.fretboard_end_x - p.fretboard_start_x,
-      2 * Math.max(p.fretboard_half_start, p.fretboard_half_end),
+      p.fretboard_half_start,
+      p.fretboard_half_end,
       p.fretboard_thickness,
     ),
-    box("Nut", nut.x, nut.y, nut.z),
+    trapezoid(
+      "Nut",
+      p.nut_length,
+      p.nut_half_back,
+      p.nut_half_front,
+      p.nut_height + p.fretboard_thickness,
+    ),
     braceBox(p, "bottom_brace1", "BottomBrace1"),
     braceBox(p, "bottom_brace2", "BottomBrace2"),
     braceBox(p, "bottom_brace3", "BottomBrace3"),
@@ -249,7 +570,7 @@ export function estimateParts(p: LuteParams): PartBox[] {
       p.connector_length,
       p.connector_height,
     ),
-    box("StrapHandle", p.strap_length, 2 * p.strap_half_width, 2 * p.strap_half_height),
+    strapHandlePolygon(p),
   ];
 }
 
@@ -310,6 +631,7 @@ export interface PlacedPart {
   readonly x: number;
   readonly y: number;
   readonly cornersXY: readonly Point2[];
+  readonly splitGuide?: readonly [Point2, Point2];
 }
 
 export interface PrintPlateLayout {
@@ -366,6 +688,16 @@ export function layoutPrintPlates(
     const local = rotated.map(
       (corner) => [corner[0] - bounds.minX, corner[1] - bounds.minY] as Point2,
     );
+    const localGuide =
+      part.centreline === undefined
+        ? undefined
+        : (part.centreline.map((point) => {
+            const rotatedPoint = rotatePoint(point, fit.degrees);
+            return [
+              rotatedPoint[0] - bounds.minX,
+              rotatedPoint[1] - bounds.minY,
+            ] as Point2;
+          }) as [Point2, Point2]);
     return {
       name: part.name,
       fits,
@@ -374,6 +706,7 @@ export function layoutPrintPlates(
       height,
       degrees: fit.degrees,
       local,
+      localGuide,
       area: fit.width * fit.depth,
     };
   });
@@ -421,6 +754,13 @@ export function layoutPrintPlates(
       cornersXY: part.local.map(
         (corner) => [corner[0] + originX, corner[1] + originY] as Point2,
       ),
+      splitGuide:
+        part.localGuide === undefined
+          ? undefined
+          : [
+              [part.localGuide[0][0] + originX, part.localGuide[0][1] + originY],
+              [part.localGuide[1][0] + originX, part.localGuide[1][1] + originY],
+            ],
     });
     cursorX += part.width + gap;
     rowDepth = Math.max(rowDepth, part.depth);

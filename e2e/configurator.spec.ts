@@ -137,6 +137,127 @@ test("compares R6-travel against the current R7 build", async ({ page }) => {
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
 });
 
+test("print-bed preview draws curved part silhouettes on every plate", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto("/");
+  await expect(page.getByTestId("bed-svg")).toBeVisible();
+
+  const seen = new Set<string>();
+  const plateLabel = page.getByTestId("plate-label");
+  const firstLabel = await plateLabel.textContent();
+  const plateCount = Number((firstLabel ?? "Plate 1 / 1").split("/")[1]?.trim() ?? "1");
+
+  for (let plate = 0; plate < plateCount; plate += 1) {
+    await expect(plateLabel).toHaveText(`Plate ${plate + 1} / ${plateCount}`);
+    const parts = page.locator("[data-testid^='bed-part-']");
+    const count = await parts.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i += 1) {
+      const part = parts.nth(i);
+      const testId = await part.getAttribute("data-testid");
+      const vertices = Number(await part.getAttribute("data-vertices"));
+      if (testId !== null) {
+        seen.add(testId.replace("bed-part-", ""));
+      }
+      if (
+        testId === "bed-part-SoundboardBottom" ||
+        testId === "bed-part-SoundboardTop" ||
+        testId === "bed-part-BowlBottom" ||
+        testId === "bed-part-BowlTop"
+      ) {
+        expect(vertices).toBeGreaterThan(8);
+      }
+    }
+    if (plate < plateCount - 1) {
+      await page.locator("#plate-next").click();
+    }
+  }
+
+  expect([...seen].sort()).toEqual(
+    [
+      "BottomBrace1",
+      "BottomBrace2",
+      "BottomBrace3",
+      "BottomBrace4",
+      "BowlBottom",
+      "BowlTop",
+      "Fretboard",
+      "Neck",
+      "Nut",
+      "Pegbox",
+      "SoundboardBottom",
+      "SoundboardConnector",
+      "SoundboardTop",
+      "StrapHandle",
+      "TopBrace1",
+      "TopBrace2",
+    ].sort(),
+  );
+
+  while (((await plateLabel.textContent()) ?? "").startsWith("Plate 1 ") === false) {
+    await page.locator("#plate-prev").click();
+  }
+
+  const soundboard = page.getByTestId("bed-part-SoundboardBottom");
+  if ((await soundboard.count()) === 0) {
+    for (let plate = 1; plate < plateCount; plate += 1) {
+      await page.locator("#plate-next").click();
+      if ((await page.getByTestId("bed-part-SoundboardBottom").count()) > 0) {
+        break;
+      }
+    }
+  }
+  await expect(page.getByTestId("bed-polygon-SoundboardBottom")).toBeVisible();
+  const points = await page
+    .getByTestId("bed-polygon-SoundboardBottom")
+    .getAttribute("points");
+  expect(points).toBeTruthy();
+  expect((points ?? "").trim().split(/\s+/).length).toBeGreaterThan(8);
+
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await page.getByTestId("bed-svg").screenshot({
+    path: "/opt/cursor/artifacts/print_bed_soundboard_bottom_curved.png",
+  });
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/print_bed_all_parts_desktop.png",
+    fullPage: true,
+  });
+
+  await page.getByTestId("slider-body_width").fill("400");
+  await page.getByTestId("slider-body_width").dispatchEvent("input");
+  await expect(page.getByTestId("split-banner")).toContainText(
+    "Centreline split required",
+  );
+  const splitGuide = page.locator("[data-testid^='bed-split-']").first();
+  if ((await splitGuide.count()) === 0) {
+    const labels = Number(
+      ((await plateLabel.textContent()) ?? "Plate 1 / 1").split("/")[1]?.trim() ?? "1",
+    );
+    for (let plate = 1; plate < labels; plate += 1) {
+      await page.locator("#plate-next").click();
+      if ((await page.locator("[data-testid^='bed-split-']").count()) > 0) {
+        break;
+      }
+    }
+  }
+  await expect(page.locator("[data-testid^='bed-split-']").first()).toBeVisible();
+
+  expect(pageErrors, pageErrors.join("\n")).toEqual([]);
+  expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+});
+
 test("warns when a centreline split is required", async ({ page }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];

@@ -590,6 +590,9 @@ h2 {
   dominant-baseline: middle;
   font-size: 7px;
   pointer-events: none;
+  paint-order: stroke;
+  stroke: rgba(18, 16, 13, 0.78);
+  stroke-width: 2.2px;
 }
 
 .bed-controls {

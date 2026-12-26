@@ -8,6 +8,8 @@ import { formatMm } from "./format";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+type Point2 = readonly [number, number];
+
 const PART_COLORS: Readonly<Record<string, string>> = {
   SoundboardBottom: "#d7b07a",
   SoundboardTop: "#c99658",
@@ -40,6 +42,23 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
 
 function polygonPoints(part: PlacedPart, bedDepth: number): string {
   return part.cornersXY.map(([x, y]) => `${x},${bedDepth - y}`).join(" ");
+}
+
+function centroid(points: readonly Point2[]): Point2 {
+  if (points.length === 0) {
+    return [0, 0];
+  }
+  let x = 0;
+  let y = 0;
+  for (const point of points) {
+    x += point[0];
+    y += point[1];
+  }
+  return [x / points.length, y / points.length];
+}
+
+function labelFits(part: PlacedPart): boolean {
+  return Math.min(part.width, part.depth) >= 11 && part.width * part.depth >= 180;
 }
 
 export function renderBed(
@@ -117,32 +136,43 @@ export function renderBed(
       ]
         .filter((token) => token.length > 0)
         .join(" "),
+      "data-testid": `bed-part-${part.name}`,
+      "data-vertices": String(part.cornersXY.length),
     });
     group.append(
       svgEl("polygon", {
         points: polygonPoints(part, bed[1]),
         fill: PART_COLORS[part.name] ?? "#c4a574",
+        "data-testid": `bed-polygon-${part.name}`,
       }),
     );
     if (halved) {
+      const guide = part.splitGuide;
+      const x1 = guide?.[0][0] ?? part.x;
+      const y1 = guide?.[0][1] ?? part.y + part.depth / 2;
+      const x2 = guide?.[1][0] ?? part.x + part.width;
+      const y2 = guide?.[1][1] ?? part.y + part.depth / 2;
       group.append(
         svgEl("line", {
-          x1: String(part.x),
-          y1: String(bed[1] - (part.y + part.depth / 2)),
-          x2: String(part.x + part.width),
-          y2: String(bed[1] - (part.y + part.depth / 2)),
+          x1: String(x1),
+          y1: String(bed[1] - y1),
+          x2: String(x2),
+          y2: String(bed[1] - y2),
           class: "bed-split-guide",
           "data-testid": `bed-split-${part.name}`,
         }),
       );
     }
-    const label = svgEl("text", {
-      x: String(part.x + part.width / 2),
-      y: String(bed[1] - (part.y + part.depth / 2)),
-      class: "bed-part-label",
-    });
-    label.textContent = halved ? `${part.name} ½` : part.name;
-    group.append(label);
+    if (labelFits(part)) {
+      const [cx, cy] = centroid(part.cornersXY);
+      const label = svgEl("text", {
+        x: String(cx),
+        y: String(bed[1] - cy),
+        class: "bed-part-label",
+      });
+      label.textContent = halved ? `${part.name} ½` : part.name;
+      group.append(label);
+    }
     host.append(group);
   }
 
