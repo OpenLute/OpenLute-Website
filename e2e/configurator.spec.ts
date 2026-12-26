@@ -747,15 +747,35 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   }
   const afterYaw = Number(await canvas.getAttribute("data-yaw"));
   expect(afterYaw).not.toBeCloseTo(beforeYaw, 3);
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/body3d_orbited.png",
+  });
 
   await page.getByTestId("camera-preset-top").click();
-  await expect(canvas).toHaveAttribute("data-pitch", "1.4200");
+  await expect(canvas).toHaveAttribute("data-pitch", (Math.PI / 2).toFixed(4));
+  await expect(canvas).toHaveAttribute("data-yaw", "0.0000");
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/body3d_preset_top.png",
+  });
   await page.getByTestId("camera-preset-side").click();
-  await expect(canvas).toHaveAttribute("data-yaw", (Math.PI / 2).toFixed(4));
+  await expect(canvas).toHaveAttribute("data-yaw", "0.0000");
+  await expect(canvas).toHaveAttribute("data-pitch", "0.0000");
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/body3d_preset_side.png",
+  });
   await page.getByTestId("camera-preset-back").click();
-  await expect(canvas).toHaveAttribute("data-yaw", Math.PI.toFixed(4));
+  await expect(canvas).toHaveAttribute("data-pitch", (-Math.PI / 2).toFixed(4));
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/body3d_preset_back.png",
+  });
   await page.getByTestId("camera-preset-reset").click();
-  await expect(canvas).toHaveAttribute("data-yaw", "0.7200");
+  await expect(canvas).toHaveAttribute("data-yaw", "0.7800");
+  await expect(canvas).toHaveAttribute("data-pitch", "0.5000");
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/body3d_preset_three_quarter.png",
+  });
 
   const beforeZoom = Number(await canvas.getAttribute("data-zoom"));
   await page.getByTestId("body3d-zoom-in").click();

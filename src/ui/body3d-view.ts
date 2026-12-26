@@ -1,6 +1,10 @@
 /**
  * Zero-dependency interactive 3D lute viewer.
  * HTML5 2D canvas, perspective projection, painter's algorithm, DPR scaling.
+ *
+ * World is right-handed Z-up: +X toward the nut, +Z above the soundboard.
+ * Camera presets look down onto the deck (Top), along −Y at the XZ profile
+ * (Side), and up from the bowl (Back).
  */
 import type { BodyPartTag, LuteBodyMesh, Point3D, ShadedFace } from "../engine";
 
@@ -23,17 +27,17 @@ export interface Body3dView {
 }
 
 const DEFAULT_CAMERA: Body3dCamera = {
-  yaw: 0.72,
-  pitch: 0.46,
+  yaw: 0.78,
+  pitch: 0.5,
   zoom: 1,
 };
 
 const PRESETS: Record<CameraPreset, Body3dCamera> = {
   "three-quarter": { ...DEFAULT_CAMERA },
   reset: { ...DEFAULT_CAMERA },
-  top: { yaw: 0, pitch: 1.42, zoom: 1 },
-  side: { yaw: Math.PI / 2, pitch: 0.12, zoom: 1 },
-  back: { yaw: Math.PI, pitch: 0.38, zoom: 1 },
+  top: { yaw: 0, pitch: Math.PI / 2, zoom: 1 },
+  side: { yaw: 0, pitch: 0, zoom: 1 },
+  back: { yaw: 0, pitch: -Math.PI / 2, zoom: 1 },
 };
 
 const PART_COLOR: Record<BodyPartTag, readonly [number, number, number]> = {
@@ -41,13 +45,19 @@ const PART_COLOR: Record<BodyPartTag, readonly [number, number, number]> = {
   bowl: [184, 122, 62],
   rib: [156, 98, 48],
   neck: [154, 96, 48],
+  fretboard: [92, 54, 28],
+  nut: [232, 214, 176],
   pegbox: [122, 74, 38],
+  peg: [64, 40, 24],
+  string: [236, 226, 196],
   rose: [240, 201, 138],
   bridge: [72, 44, 26],
   split: [224, 138, 109],
 };
 
 const LIGHT = normalize({ x: 0.35, y: -0.45, z: 0.82 });
+const FRAME_FILL = 0.78;
+const LINE_DEPTH_BIAS = 0.85;
 
 function normalize(v: Point3D): Point3D {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -80,6 +90,149 @@ interface Projected {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+}
+
+interface CameraSpace {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly persp: number;
+}
+
+interface CameraRig {
+  readonly eye: Point3D;
+  readonly right: Point3D;
+  readonly up: Point3D;
+  readonly forward: Point3D;
+  readonly target: Point3D;
+  readonly focal: number;
+  readonly span: number;
+}
+
+type DrawPrim =
+  | { readonly kind: "face"; readonly face: ShadedFace; readonly depth: number }
+  | {
+      readonly kind: "line";
+      readonly a: Point3D;
+      readonly b: Point3D;
+      readonly stroke: string;
+      readonly width: number;
+      readonly dash: readonly number[];
+      readonly depth: number;
+    };
+
+function cross(a: Point3D, b: Point3D): Point3D {
+  return {
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x,
+  };
+}
+
+function dot(a: Point3D, b: Point3D): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function sub(a: Point3D, b: Point3D): Point3D {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+
+function add(a: Point3D, b: Point3D): Point3D {
+  return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
+}
+
+function scale(v: Point3D, k: number): Point3D {
+  return { x: v.x * k, y: v.y * k, z: v.z * k };
+}
+
+function centroid(vertices: readonly Point3D[]): Point3D {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (const vertex of vertices) {
+    x += vertex.x;
+    y += vertex.y;
+    z += vertex.z;
+  }
+  const n = Math.max(vertices.length, 1);
+  return { x: x / n, y: y / n, z: z / n };
+}
+
+function eyeDirection(yaw: number, pitch: number): Point3D {
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  return {
+    x: cp * Math.sin(yaw),
+    y: -cp * Math.cos(yaw),
+    z: sp,
+  };
+}
+
+function cameraRig(mesh: LuteBodyMesh | undefined, camera: Body3dCamera): CameraRig {
+  const bounds = mesh?.bounds;
+  const target =
+    bounds === undefined
+      ? { x: 0, y: 0, z: 0 }
+      : {
+          x: (bounds.min.x + bounds.max.x) / 2,
+          y: (bounds.min.y + bounds.max.y) / 2,
+          z: (bounds.min.z + bounds.max.z) / 2,
+        };
+  const span =
+    bounds === undefined
+      ? 400
+      : Math.max(bounds.size.x, bounds.size.y, bounds.size.z, 1);
+  const distance = span * 2.6;
+  const dir = eyeDirection(camera.yaw, camera.pitch);
+  const eye = add(target, scale(dir, distance));
+  const forward = normalize(sub(target, eye));
+  const worldUp = { x: 0, y: 0, z: 1 };
+  let right = cross(forward, worldUp);
+  if (Math.hypot(right.x, right.y, right.z) < 1e-8) {
+    right = { x: Math.cos(camera.yaw), y: Math.sin(camera.yaw), z: 0 };
+    if (camera.pitch < 0) {
+      right = { x: Math.cos(camera.yaw), y: -Math.sin(camera.yaw), z: 0 };
+    }
+  }
+  right = normalize(right);
+  const up = normalize(cross(right, forward));
+  return {
+    eye,
+    right,
+    up,
+    forward,
+    target,
+    focal: span * 2.4,
+    span,
+  };
+}
+
+function toCamera(rig: CameraRig, p: Point3D): CameraSpace {
+  const rel = sub(p, rig.eye);
+  const x = dot(rel, rig.right);
+  const y = dot(rel, rig.up);
+  const z = dot(rel, rig.forward);
+  const persp = rig.focal / Math.max(rig.focal + z, rig.focal * 0.2);
+  return { x, y, z, persp };
+}
+
+function framingPoints(mesh: LuteBodyMesh): Point3D[] {
+  const points: Point3D[] = [
+    ...mesh.outline.points,
+    ...mesh.rose.points,
+    ...mesh.bridge.points,
+  ];
+  for (const rib of mesh.ribs) {
+    points.push(...rib.points);
+  }
+  for (const line of mesh.details) {
+    points.push(...line.points);
+  }
+  if (points.length === 0) {
+    const { min, max } = mesh.bounds;
+    points.push(min, max);
+  }
+  return points;
 }
 
 export function createBody3dView(host: HTMLElement): Body3dView {
@@ -118,66 +271,46 @@ export function createBody3dView(host: HTMLElement): Body3dView {
     return { width, height, dpr };
   }
 
-  function projectFactory(width: number, height: number): (p: Point3D) => Projected {
-    const bounds = mesh?.bounds;
-    const cx = bounds === undefined ? 0 : (bounds.min.x + bounds.max.x) / 2;
-    const cy = bounds === undefined ? 0 : (bounds.min.y + bounds.max.y) / 2;
-    const cz = bounds === undefined ? 0 : (bounds.min.z + bounds.max.z) / 2;
-    const span =
-      bounds === undefined
-        ? 400
-        : Math.max(bounds.size.x, bounds.size.y, bounds.size.z, 1);
-    const cyaw = Math.cos(camera.yaw);
-    const syaw = Math.sin(camera.yaw);
-    const cp = Math.cos(camera.pitch);
-    const sp = Math.sin(camera.pitch);
-    const scale = ((Math.min(width, height) * 0.92) / span) * camera.zoom;
-    const focal = span * 2.4;
-
-    return (p: Point3D): Projected => {
-      const x0 = p.x - cx;
-      const y0 = p.y - cy;
-      const z0 = p.z - cz;
-      const x1 = x0 * cyaw - y0 * syaw;
-      const y1 = x0 * syaw + y0 * cyaw;
-      const y2 = y1 * cp - z0 * sp;
-      const z2 = y1 * sp + z0 * cp;
-      const persp = focal / (focal + z2 + span);
-      return {
-        x: width / 2 + x1 * scale * persp,
-        y: height / 2 - y2 * scale * persp,
-        z: z2,
-      };
-    };
-  }
-
-  function drawPolyline(
-    ctx: CanvasRenderingContext2D,
-    project: (p: Point3D) => Projected,
-    points: readonly Point3D[],
-    stroke: string,
+  function projectFactory(
     width: number,
-    dash: readonly number[] = [],
-  ): void {
-    if (points.length < 2) {
-      return;
+    height: number,
+  ): { project: (p: Point3D) => Projected; rig: CameraRig } {
+    const rig = cameraRig(mesh, camera);
+    const samples = mesh === undefined ? [] : framingPoints(mesh);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const sample of samples) {
+      const cam = toCamera(rig, sample);
+      const px = cam.x * cam.persp;
+      const py = cam.y * cam.persp;
+      minX = Math.min(minX, px);
+      maxX = Math.max(maxX, px);
+      minY = Math.min(minY, py);
+      maxY = Math.max(maxY, py);
     }
-    ctx.beginPath();
-    const first = project(points[0] ?? { x: 0, y: 0, z: 0 });
-    ctx.moveTo(first.x, first.y);
-    for (let i = 1; i < points.length; i += 1) {
-      const p = points[i];
-      if (p === undefined) {
-        continue;
-      }
-      const q = project(p);
-      ctx.lineTo(q.x, q.y);
-    }
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
-    ctx.setLineDash([...dash]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    const spanX = Math.max(maxX - minX, 1e-6);
+    const spanY = Math.max(maxY - minY, 1e-6);
+    const fit =
+      samples.length === 0
+        ? (Math.min(width, height) * FRAME_FILL) / 400
+        : Math.min((width * FRAME_FILL) / spanX, (height * FRAME_FILL) / spanY);
+    const scalePx = fit * camera.zoom;
+    const midX = Number.isFinite(minX) ? (minX + maxX) / 2 : 0;
+    const midY = Number.isFinite(minY) ? (minY + maxY) / 2 : 0;
+
+    return {
+      rig,
+      project: (p: Point3D): Projected => {
+        const cam = toCamera(rig, p);
+        return {
+          x: width / 2 + (cam.x * cam.persp - midX) * scalePx,
+          y: height / 2 - (cam.y * cam.persp - midY) * scalePx,
+          z: cam.z,
+        };
+      },
+    };
   }
 
   function faceDepth(face: ShadedFace, project: (p: Point3D) => Projected): number {
@@ -186,6 +319,47 @@ export function createBody3dView(host: HTMLElement): Body3dView {
       sum += project(vertex).z;
     }
     return sum / Math.max(face.vertices.length, 1);
+  }
+
+  function isFrontFacing(face: ShadedFace, eye: Point3D): boolean {
+    if (face.part === "split") {
+      return true;
+    }
+    const toEye = sub(eye, centroid(face.vertices));
+    return dot(face.normal, toEye) > 1e-8;
+  }
+
+  function pushPolyline(
+    prims: DrawPrim[],
+    project: (p: Point3D) => Projected,
+    points: readonly Point3D[],
+    stroke: string,
+    width: number,
+    dash: readonly number[] = [],
+    closed = false,
+  ): void {
+    if (points.length < 2) {
+      return;
+    }
+    const last = closed ? points.length : points.length - 1;
+    for (let i = 0; i < last; i += 1) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      if (a === undefined || b === undefined) {
+        continue;
+      }
+      const za = project(a).z;
+      const zb = project(b).z;
+      prims.push({
+        kind: "line",
+        a,
+        b,
+        stroke,
+        width,
+        dash,
+        depth: (za + zb) / 2 - LINE_DEPTH_BIAS,
+      });
+    }
   }
 
   function render(): void {
@@ -211,70 +385,155 @@ export function createBody3dView(host: HTMLElement): Body3dView {
       `3D lute body, ${mesh.ribCount} ribs, bowl depth ${mesh.bowlDepthMm.toFixed(1)} mm`,
     );
 
-    const project = projectFactory(width, height);
-    const faces = [...mesh.faces].sort(
-      (a, b) => faceDepth(b, project) - faceDepth(a, project),
-    );
+    const { project, rig } = projectFactory(width, height);
+    const prims: DrawPrim[] = [];
 
-    for (const face of faces) {
-      if (face.vertices.length < 3) {
+    const soundboardFaces = mesh.faces.filter(
+      (face) => face.part === "soundboard" && isFrontFacing(face, rig.eye),
+    );
+    if (soundboardFaces.length > 0 && mesh.outline.points.length >= 3) {
+      const deck: ShadedFace = {
+        vertices: mesh.outline.points,
+        normal: { x: 0, y: 0, z: 1 },
+        part: "soundboard",
+      };
+      prims.push({ kind: "face", face: deck, depth: faceDepth(deck, project) });
+    }
+
+    for (const face of mesh.faces) {
+      if (face.vertices.length < 3 || face.part === "soundboard") {
         continue;
       }
-      ctx.beginPath();
-      const first = project(face.vertices[0] ?? { x: 0, y: 0, z: 0 });
-      ctx.moveTo(first.x, first.y);
-      for (let i = 1; i < face.vertices.length; i += 1) {
-        const vertex = face.vertices[i];
-        if (vertex === undefined) {
-          continue;
-        }
-        const q = project(vertex);
-        ctx.lineTo(q.x, q.y);
+      if (!isFrontFacing(face, rig.eye)) {
+        continue;
       }
-      ctx.closePath();
-      if (face.part === "split") {
-        ctx.fillStyle = "rgba(224, 138, 109, 0.28)";
-      } else {
-        ctx.fillStyle = shade(PART_COLOR[face.part], face.normal, face.ribIndex);
-      }
-      ctx.fill();
-      if (face.part === "bowl") {
-        ctx.strokeStyle = "rgba(42, 26, 14, 0.28)";
-        ctx.lineWidth = Math.max(dpr * 0.5, 0.5);
-        ctx.stroke();
-      }
+      prims.push({ kind: "face", face, depth: faceDepth(face, project) });
     }
 
     const edge = Math.max(dpr * 1.15, 1.1);
-    drawPolyline(ctx, project, mesh.outline.points, "#f0d7b0", edge);
+    pushPolyline(prims, project, mesh.outline.points, "#f0d7b0", edge, [], true);
     for (const rib of mesh.ribs) {
-      drawPolyline(ctx, project, rib.points, "rgba(240, 215, 176, 0.85)", edge * 0.85);
+      pushPolyline(
+        prims,
+        project,
+        rib.points,
+        "rgba(240, 215, 176, 0.85)",
+        edge * 0.85,
+      );
     }
-    drawPolyline(ctx, project, mesh.rose.points, "#f0c98a", edge);
-    drawPolyline(ctx, project, mesh.bridge.points, "#e8c99a", edge);
+    pushPolyline(prims, project, mesh.rose.points, "#f0c98a", edge, [], true);
+    pushPolyline(prims, project, mesh.bridge.points, "#e8c99a", edge, [], true);
+    for (const line of mesh.details) {
+      const stroke =
+        line.part === "string"
+          ? "rgba(236, 226, 196, 0.92)"
+          : line.part === "peg"
+            ? "#d7b48a"
+            : line.part === "fretboard"
+              ? "rgba(240, 215, 176, 0.7)"
+              : line.part === "nut"
+                ? "#f3e6c8"
+                : "#e6c79a";
+      const lineWidth =
+        line.part === "string"
+          ? edge * 0.55
+          : line.part === "peg"
+            ? edge * 0.9
+            : edge * 0.8;
+      pushPolyline(
+        prims,
+        project,
+        line.points,
+        stroke,
+        lineWidth,
+        [],
+        line.closed === true,
+      );
+    }
     for (const face of mesh.splitPlane) {
-      drawPolyline(ctx, project, face.vertices, "#e08a6d", edge, [7 * dpr, 4 * dpr]);
+      pushPolyline(
+        prims,
+        project,
+        face.vertices,
+        "#e08a6d",
+        edge,
+        [7 * dpr, 4 * dpr],
+        true,
+      );
+    }
+
+    prims.sort((a, b) => b.depth - a.depth);
+
+    for (const prim of prims) {
+      if (prim.kind === "face") {
+        const face = prim.face;
+        ctx.beginPath();
+        const first = project(face.vertices[0] ?? { x: 0, y: 0, z: 0 });
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < face.vertices.length; i += 1) {
+          const vertex = face.vertices[i];
+          if (vertex === undefined) {
+            continue;
+          }
+          const q = project(vertex);
+          ctx.lineTo(q.x, q.y);
+        }
+        ctx.closePath();
+        if (face.part === "split") {
+          ctx.fillStyle = "rgba(224, 138, 109, 0.28)";
+        } else {
+          ctx.fillStyle = shade(PART_COLOR[face.part], face.normal, face.ribIndex);
+        }
+        ctx.fill();
+        if (face.part === "bowl" || face.part === "pegbox" || face.part === "neck") {
+          ctx.strokeStyle = "rgba(42, 26, 14, 0.28)";
+          ctx.lineWidth = Math.max(dpr * 0.5, 0.5);
+          ctx.stroke();
+        }
+        continue;
+      }
+      const a = project(prim.a);
+      const b = project(prim.b);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = prim.stroke;
+      ctx.lineWidth = prim.width;
+      ctx.setLineDash([...prim.dash]);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     if (ghost !== undefined) {
-      drawPolyline(
-        ctx,
-        project,
-        ghost.outline.points,
-        "rgba(240, 201, 138, 0.9)",
-        edge,
-        [8 * dpr, 5 * dpr],
-      );
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      const ghostEdge = edge;
+      const drawGhost = (points: readonly Point3D[], color: string, width: number) => {
+        if (points.length < 2) {
+          return;
+        }
+        ctx.beginPath();
+        const first = project(points[0] ?? { x: 0, y: 0, z: 0 });
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < points.length; i += 1) {
+          const p = points[i];
+          if (p === undefined) {
+            continue;
+          }
+          const q = project(p);
+          ctx.lineTo(q.x, q.y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.setLineDash([8 * dpr, 5 * dpr]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      drawGhost(ghost.outline.points, "rgba(240, 201, 138, 0.9)", ghostEdge);
       for (const rib of ghost.ribs) {
-        drawPolyline(
-          ctx,
-          project,
-          rib.points,
-          "rgba(240, 201, 138, 0.45)",
-          edge * 0.7,
-          [6 * dpr, 4 * dpr],
-        );
+        drawGhost(rib.points, "rgba(240, 201, 138, 0.45)", ghostEdge * 0.7);
       }
+      ctx.restore();
     }
   }
 
@@ -295,8 +554,8 @@ export function createBody3dView(host: HTMLElement): Body3dView {
     lastY = event.clientY;
     camera = {
       ...camera,
-      yaw: camera.yaw + dx * 0.01,
-      pitch: clamp(camera.pitch + dy * 0.01, -1.45, 1.45),
+      yaw: camera.yaw - dx * 0.01,
+      pitch: clamp(camera.pitch + dy * 0.01, -Math.PI / 2, Math.PI / 2),
     };
     render();
   }

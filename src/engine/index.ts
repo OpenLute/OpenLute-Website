@@ -65,6 +65,7 @@ export {
 export {
   bowlDepthMm,
   luteRibCount,
+  pegboxBendRad,
   buildLuteBodyMesh,
   type Point3D,
   type BodyPartTag,

@@ -3,8 +3,10 @@ import {
   bowlDepthMm,
   buildLuteBodyMesh,
   luteRibCount,
+  pegboxBendRad,
   type LuteBodyMesh,
   type Point3D,
+  type ShadedFace,
 } from "./body3d";
 import { sampleOutline } from "./outline";
 import { computeParams } from "./params";
@@ -38,7 +40,27 @@ function allPoints(mesh: LuteBodyMesh): Point3D[] {
     points.push(...rib.points);
   }
   points.push(...mesh.outline.points, ...mesh.rose.points, ...mesh.bridge.points);
+  for (const line of mesh.details) {
+    points.push(...line.points);
+  }
   return points;
+}
+
+function faceCentroid(face: ShadedFace): Point3D {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (const vertex of face.vertices) {
+    x += vertex.x;
+    y += vertex.y;
+    z += vertex.z;
+  }
+  const n = Math.max(face.vertices.length, 1);
+  return { x: x / n, y: y / n, z: z / n };
+}
+
+function dot(a: Point3D, b: Point3D): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
 function isFinitePoint(p: Point3D): boolean {
@@ -127,21 +149,117 @@ describe("lute body 3D mesh", () => {
     }
   });
 
-  it("extends the neck and pegbox along the body axis", () => {
+  it("keeps the soundboard deck at z = 0 and the vaulted bowl in −Z", () => {
     const { params, mesh } = meshFor("R7");
-    expect(mesh.bounds.max.x).toBeCloseTo(params.pegbox_front_x, 5);
-    expect(mesh.bounds.max.x).toBeGreaterThan(params.body_length);
-    expect(mesh.faces.some((face) => face.part === "neck")).toBe(true);
-    expect(mesh.faces.some((face) => face.part === "pegbox")).toBe(true);
-    const pegboxZs = mesh.faces
-      .filter((face) => face.part === "pegbox")
+    for (const face of mesh.faces.filter((item) => item.part === "soundboard")) {
+      for (const vertex of face.vertices) {
+        expect(vertex.z).toBeCloseTo(0, 10);
+      }
+      expect(face.normal.z).toBeGreaterThan(0.9);
+    }
+    const bowlZs = mesh.faces
+      .filter((face) => face.part === "bowl")
       .flatMap((face) => face.vertices.map((vertex) => vertex.z));
-    expect(Math.max(...pegboxZs)).toBeCloseTo(
-      params.neck_base_z + params.neck_height_end,
-      5,
+    expect(Math.min(...bowlZs)).toBeCloseTo(-bowlDepthMm(params), 5);
+    expect(Math.max(...bowlZs)).toBeLessThanOrEqual(1e-9);
+    expect(mesh.bridge.points.every((point) => point.z > 0)).toBe(true);
+    expect(mesh.rose.points.every((point) => point.z > 0)).toBe(true);
+  });
+
+  it("places the neck top on the soundboard and the neck back in −Z", () => {
+    const { params, mesh } = meshFor("R7");
+    const neckVerts = mesh.faces
+      .filter((face) => face.part === "neck")
+      .flatMap((face) => face.vertices);
+    expect(neckVerts.length).toBeGreaterThan(10);
+    expect(Math.max(...neckVerts.map((vertex) => vertex.z))).toBeCloseTo(0, 5);
+    expect(Math.min(...neckVerts.map((vertex) => vertex.z))).toBeCloseTo(
+      -params.neck_height_heel,
+      4,
     );
+    const heel = neckVerts.filter(
+      (vertex) => Math.abs(vertex.x - params.neck_heel_x) < 1e-6,
+    );
+    const nut = neckVerts.filter(
+      (vertex) => Math.abs(vertex.x - params.nut_front_x) < 1e-6,
+    );
+    expect(Math.min(...heel.map((vertex) => vertex.z))).toBeCloseTo(
+      -params.neck_height_heel,
+      4,
+    );
+    expect(Math.min(...nut.map((vertex) => vertex.z))).toBeCloseTo(
+      -params.neck_height_end,
+      4,
+    );
+    expect(mesh.faces.some((face) => face.part === "fretboard")).toBe(true);
+    expect(mesh.faces.some((face) => face.part === "nut")).toBe(true);
+    expect(mesh.details.some((line) => line.part === "string")).toBe(true);
+  });
+
+  it("bends a full-length pegbox ~80° down from the nut toward −Z", () => {
+    const { params, mesh } = meshFor("R7");
+    expect(mesh.faces.some((face) => face.part === "pegbox")).toBe(true);
+    expect(mesh.faces.some((face) => face.part === "peg")).toBe(true);
+    const cheek = mesh.details.find((line) => line.part === "pegbox");
+    expect(cheek).toBeDefined();
+    const root = cheek?.points[0];
+    const tip = cheek?.points[cheek.points.length - 1];
+    expect(root).toBeDefined();
+    expect(tip).toBeDefined();
+    if (root === undefined || tip === undefined) {
+      return;
+    }
+    expect(root.x).toBeCloseTo(params.nut_front_x, 5);
+    expect(root.z).toBeCloseTo(0, 5);
+    const dirX = tip.x - root.x;
+    const dirZ = tip.z - root.z;
+    const along = Math.hypot(dirX, dirZ);
+    expect(along).toBeCloseTo(params.pegbox_length, 4);
+    expect(tip.z).toBeLessThan(-params.pegbox_length * 0.9);
+    const angleFromNeck = Math.atan2(-dirZ, dirX);
+    expect(angleFromNeck).toBeCloseTo(pegboxBendRad(), 5);
+    expect(mesh.bounds.min.z).toBeLessThan(-params.pegbox_length * 0.85);
+    expect(mesh.details.some((line) => line.part === "peg")).toBe(true);
     expect(mesh.faces.some((face) => face.part === "rose")).toBe(true);
     expect(mesh.faces.some((face) => face.part === "bridge")).toBe(true);
+  });
+
+  it.each(PRESET_NAMES)("%s pegbox length follows courses", (name) => {
+    const { params, mesh } = meshFor(name);
+    const pegboxVerts = mesh.faces
+      .filter((face) => face.part === "pegbox")
+      .flatMap((face) => face.vertices);
+    const tipZ = Math.min(...pegboxVerts.map((vertex) => vertex.z));
+    expect(-tipZ).toBeGreaterThan(params.pegbox_length * 0.9);
+    expect(mesh.details.filter((line) => line.part === "peg").length).toBe(
+      (2 * Math.trunc(params.courses) - 1) * 2,
+    );
+  });
+
+  it("orients bowl and soundboard faces outward", () => {
+    const { params, mesh } = meshFor("R7");
+    const bowlInterior = {
+      x: params.body_length / 2,
+      y: 0,
+      z: -bowlDepthMm(params) * 0.25,
+    };
+    for (const face of mesh.faces.filter((item) => item.part === "bowl")) {
+      const outward = {
+        x: faceCentroid(face).x - bowlInterior.x,
+        y: faceCentroid(face).y - bowlInterior.y,
+        z: faceCentroid(face).z - bowlInterior.z,
+      };
+      expect(dot(face.normal, outward)).toBeGreaterThan(0);
+    }
+    for (const face of mesh.faces.filter((item) => item.part === "soundboard")) {
+      expect(face.normal.z).toBeGreaterThan(0);
+    }
+    for (const face of mesh.faces.filter((item) => item.part === "neck")) {
+      expect(face.normal.x ** 2 + face.normal.y ** 2 + face.normal.z ** 2).toBeCloseTo(
+        1,
+        5,
+      );
+    }
   });
 
   it("adds a centreline split plane only when the split warning is active", () => {
