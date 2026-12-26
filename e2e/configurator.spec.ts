@@ -685,11 +685,31 @@ async function canvasPaintedPixels(
 ): Promise<number> {
   return canvas.evaluate((node) => {
     const canvasNode = node as HTMLCanvasElement;
+    const width = canvasNode.width;
+    const height = canvasNode.height;
+    const gl =
+      canvasNode.getContext("webgl2") ??
+      canvasNode.getContext("webgl") ??
+      canvasNode.getContext("experimental-webgl");
+    if (gl !== null && "readPixels" in gl) {
+      const data = new Uint8Array(width * height * 4);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      let painted = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i] ?? 0;
+        const g = data[i + 1] ?? 0;
+        const b = data[i + 2] ?? 0;
+        if (r !== 16 || g !== 14 || b !== 11) {
+          painted += 1;
+        }
+      }
+      return painted;
+    }
     const ctx = canvasNode.getContext("2d");
     if (ctx === null) {
       return 0;
     }
-    const { data } = ctx.getImageData(0, 0, canvasNode.width, canvasNode.height);
+    const { data } = ctx.getImageData(0, 0, width, height);
     let painted = 0;
     for (let i = 0; i < data.length; i += 4) {
       const r = data[i] ?? 0;
@@ -776,6 +796,23 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   await canvas.screenshot({
     path: "/opt/cursor/artifacts/body3d_preset_three_quarter.png",
   });
+  await page.getByTestId("camera-preset-side").click();
+  for (let i = 0; i < 5; i += 1) {
+    await page.getByTestId("body3d-zoom-in").click();
+  }
+  const closeBox = await canvas.boundingBox();
+  if (closeBox !== null) {
+    const cx = closeBox.x + closeBox.width / 2;
+    const cy = closeBox.y + closeBox.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(cx - 160, cy + 10, { steps: 12 });
+    await page.mouse.up({ button: "right" });
+  }
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/body3d_pegbox_bowl_neck_closeup.png",
+  });
+  await page.getByTestId("camera-preset-reset").click();
 
   const beforeZoom = Number(await canvas.getAttribute("data-zoom"));
   await page.getByTestId("body3d-zoom-in").click();

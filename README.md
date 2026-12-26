@@ -22,8 +22,8 @@ print-bed previewer, and copyable `openlute.build` command bar.
 detailed centreline-split bed warnings and half-part fit guidance.
 
 **3D View:** interactive Body Outline preview with a ribbed vaulted bowl,
-orbit controls, and camera presets, generated from the same evaluated
-parameters and B-spline outline as the 2D view.
+Three.js WebGL orbit controls, and camera presets, generated from the same
+evaluated parameters and B-spline outline as the 2D view.
 
 ## Engine
 

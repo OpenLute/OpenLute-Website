@@ -17,6 +17,9 @@ Keep this engine faithful to those sources.
   fit, and CLI command generation live here.
 - `src/ui/` + `src/main.ts` + `index.html` — interactive configurator UI.
   Import `src/engine/`; do not put geometry or validation in the UI layer.
+  `src/ui/body3d-scene.ts` adapts the pure `LuteBodyMesh` into Three.js groups;
+  `src/ui/body3d-view.ts` owns the WebGL renderer. Keep `src/engine/` free of
+  Three.js and DOM imports.
 - `src/engine/printability.ts` also exports `layoutPrintPlates` for the bed
   previewer. Keep that helper pure and unit-tested.
 
