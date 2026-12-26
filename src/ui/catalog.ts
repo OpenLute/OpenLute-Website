@@ -32,6 +32,9 @@ export interface ParamGroup {
   readonly aliases: readonly string[];
 }
 
+/** Core Instrument group shown in Simple view. */
+export const CORE_GROUP_ID = "instrument";
+
 export const PARAM_GROUPS: readonly ParamGroup[] = [
   {
     id: "instrument",
@@ -217,4 +220,35 @@ export function allControlSpecs(): ParamControlSpec[] {
 
 export function groupedAliases(): string[] {
   return PARAM_GROUPS.flatMap((group) => [...group.aliases]);
+}
+
+export function isCoreGroup(group: ParamGroup): boolean {
+  return group.id === CORE_GROUP_ID;
+}
+
+export function coreParamAliases(): readonly string[] {
+  const core = PARAM_GROUPS.find((group) => group.id === CORE_GROUP_ID);
+  return core?.aliases ?? [];
+}
+
+export function advancedParamGroups(): readonly ParamGroup[] {
+  return PARAM_GROUPS.filter((group) => !isCoreGroup(group));
+}
+
+export function advancedParamAliases(): readonly string[] {
+  return advancedParamGroups().flatMap((group) => [...group.aliases]);
+}
+
+/** Count overrides that belong to the hidden Advanced groups. */
+export function countModifiedAdvanced(
+  overrides: Readonly<Record<string, number>>,
+): number {
+  const advanced = new Set(advancedParamAliases());
+  let count = 0;
+  for (const alias of Object.keys(overrides)) {
+    if (advanced.has(alias)) {
+      count += 1;
+    }
+  }
+  return count;
 }

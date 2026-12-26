@@ -8,7 +8,13 @@ import {
 } from "../engine";
 import { renderBed } from "./bed-view";
 import { createBody3dView, type CameraPreset } from "./body3d-view";
-import { PARAM_GROUPS, controlSpec } from "./catalog";
+import {
+  PARAM_GROUPS,
+  advancedParamAliases,
+  controlSpec,
+  countModifiedAdvanced,
+  isCoreGroup,
+} from "./catalog";
 import {
   formatDelta,
   formatMm,
@@ -85,6 +91,7 @@ export function mountApp(root: HTMLElement): void {
   let state = defaultSession();
   let plate = 0;
   let copyTimer: number | undefined;
+  let advancedOpen = false;
   let outlineMode: "2d" | "3d" = "2d";
 
   root.replaceChildren();
@@ -144,16 +151,20 @@ export function mountApp(root: HTMLElement): void {
     ],
   );
 
-  const paramsPanel = el("section", { class: "panel params-panel" }, [
-    el("div", { class: "panel-head" }, [
-      el("h2", { text: "Parameters" }),
-      el("p", {
-        class: "panel-note",
-        text: "Sliders follow each parameter’s tested last_ok range. Type past the range to see the recorded failure reason.",
-      }),
-    ]),
-    el("div", { id: "param-groups" }),
-  ]);
+  const paramsPanel = el(
+    "section",
+    { class: "panel params-panel", "data-testid": "params-panel" },
+    [
+      el("div", { class: "panel-head" }, [
+        el("h2", { text: "Parameters" }),
+        el("p", {
+          class: "panel-note",
+          text: "Sliders follow each parameter’s tested last_ok range. Type past the range to see the recorded failure reason.",
+        }),
+      ]),
+      el("div", { id: "param-groups", "data-testid": "param-groups" }),
+    ],
+  );
 
   const outlinePanel = el("section", { class: "panel preview-panel" }, [
     el("div", { class: "panel-head" }, [
@@ -387,17 +398,72 @@ export function mountApp(root: HTMLElement): void {
   }
 
   const paramGroups = must<HTMLElement>(root, "#param-groups");
+  const advancedCount = advancedParamAliases().length;
   for (const group of PARAM_GROUPS) {
-    const details = el("details", { class: "param-group" });
-    if (group.id === "instrument") {
-      details.open = true;
+    if (!isCoreGroup(group)) {
+      continue;
     }
-    details.append(el("summary", { text: group.title }));
-    for (const alias of group.aliases) {
-      details.append(buildParamRow(alias));
-    }
-    paramGroups.append(details);
+    paramGroups.append(buildParamGroup(group, true));
   }
+
+  const viewSwitch = el("div", {
+    class: "param-view-switch",
+    "data-testid": "param-view-switch",
+    role: "group",
+    "aria-label": "Parameter view",
+  });
+  const simpleViewBtn = el("button", {
+    type: "button",
+    class: "param-view-btn",
+    id: "param-view-simple",
+    "data-testid": "param-view-simple",
+    "aria-pressed": "true",
+    text: "Simple",
+  });
+  const advancedToggle = el("button", {
+    type: "button",
+    class: "param-view-btn",
+    id: "advanced-params-toggle",
+    "data-testid": "advanced-params-toggle",
+    "aria-pressed": "false",
+    "aria-expanded": "false",
+    "aria-controls": "advanced-param-groups",
+  });
+  const advancedToggleLabel = el("span", {
+    class: "param-view-btn-label",
+    text: "Advanced",
+  });
+  const advancedModifiedBadge = el("span", {
+    class: "advanced-modified-badge",
+    id: "advanced-modified-count",
+    "data-testid": "advanced-modified-count",
+  });
+  advancedModifiedBadge.hidden = true;
+  advancedToggle.append(advancedToggleLabel, advancedModifiedBadge);
+  viewSwitch.append(simpleViewBtn, advancedToggle);
+  paramGroups.append(viewSwitch);
+  paramGroups.append(
+    el("p", {
+      class: "panel-note param-view-hint",
+      id: "param-view-hint",
+      "data-testid": "param-view-hint",
+      text: `Simple view shows the 5 core instrument dials. Advanced reveals ${advancedCount} more parameters.`,
+    }),
+  );
+
+  const advancedHost = el("div", {
+    id: "advanced-param-groups",
+    class: "advanced-param-groups",
+    "data-testid": "advanced-param-groups",
+  });
+  advancedHost.hidden = true;
+  for (const group of PARAM_GROUPS) {
+    if (isCoreGroup(group)) {
+      continue;
+    }
+    advancedHost.append(buildParamGroup(group, false));
+  }
+  paramGroups.append(advancedHost);
 
   const bedControls = must<HTMLElement>(root, "#bed-controls");
   for (const field of [
@@ -417,6 +483,23 @@ export function mountApp(root: HTMLElement): void {
       }),
     ]);
     bedControls.append(wrap);
+  }
+
+  function buildParamGroup(
+    group: (typeof PARAM_GROUPS)[number],
+    open: boolean,
+  ): HTMLDetailsElement {
+    const details = el("details", {
+      class: "param-group",
+      "data-group": group.id,
+      "data-testid": `param-group-${group.id}`,
+    });
+    details.open = open;
+    details.append(el("summary", { text: group.title }));
+    for (const alias of group.aliases) {
+      details.append(buildParamRow(alias));
+    }
+    return details;
   }
 
   function buildParamRow(alias: string): HTMLElement {
@@ -522,6 +605,8 @@ export function mountApp(root: HTMLElement): void {
       button.classList.toggle("is-active", name === state.preset);
       button.setAttribute("aria-pressed", name === state.preset ? "true" : "false");
     }
+
+    renderParamView();
 
     const headerStatus = must<HTMLElement>(root, "#header-status");
     const issueCount = view.issues.length;
@@ -757,6 +842,50 @@ export function mountApp(root: HTMLElement): void {
       outDir.value = state.outDir;
     }
     must<HTMLElement>(root, "#cli-command").textContent = view.command;
+  }
+
+  function renderParamView(): void {
+    const modified = countModifiedAdvanced(state.overrides);
+    simpleViewBtn.classList.toggle("is-active", !advancedOpen);
+    simpleViewBtn.setAttribute("aria-pressed", advancedOpen ? "false" : "true");
+    advancedToggle.classList.toggle("is-active", advancedOpen);
+    advancedToggle.setAttribute("aria-pressed", advancedOpen ? "true" : "false");
+    advancedToggle.setAttribute("aria-expanded", advancedOpen ? "true" : "false");
+    advancedToggleLabel.textContent = advancedOpen
+      ? "Advanced"
+      : `Advanced (${advancedCount})`;
+    if (modified > 0) {
+      const badgeText = modified === 1 ? "1 modified" : `${modified} modified`;
+      advancedModifiedBadge.hidden = false;
+      advancedModifiedBadge.textContent = badgeText;
+      advancedToggle.setAttribute(
+        "aria-label",
+        advancedOpen
+          ? `Advanced, ${badgeText}`
+          : `Advanced parameters (${advancedCount}), ${badgeText}`,
+      );
+    } else {
+      advancedModifiedBadge.hidden = true;
+      advancedModifiedBadge.textContent = "";
+      advancedToggle.setAttribute(
+        "aria-label",
+        advancedOpen ? "Advanced" : `Advanced parameters (${advancedCount})`,
+      );
+    }
+    advancedHost.hidden = !advancedOpen;
+    const hint = must<HTMLElement>(root, "#param-view-hint");
+    hint.hidden = advancedOpen;
+    paramsPanel.dataset.paramView = advancedOpen ? "advanced" : "simple";
+  }
+
+  function setAdvancedOpen(open: boolean): void {
+    advancedOpen = open;
+    if (advancedOpen) {
+      for (const details of advancedHost.querySelectorAll("details")) {
+        details.open = true;
+      }
+    }
+    render();
   }
 
   function formatSignedDelta(delta: number, unit: string): string {
@@ -1090,6 +1219,13 @@ export function mountApp(root: HTMLElement): void {
     state = resetOverrides(state);
     plate = 0;
     render();
+  });
+
+  simpleViewBtn.addEventListener("click", () => {
+    setAdvancedOpen(false);
+  });
+  advancedToggle.addEventListener("click", () => {
+    setAdvancedOpen(true);
   });
 
   paramGroups.addEventListener("input", (event) => {

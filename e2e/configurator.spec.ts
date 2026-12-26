@@ -236,6 +236,145 @@ test("compares R6-travel against the current R7 build", async ({ page }) => {
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
 });
 
+test("starts in Simple view and reveals Advanced parameters on demand", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto("/");
+  await expect(page.getByTestId("params-panel")).toHaveAttribute(
+    "data-param-view",
+    "simple",
+  );
+  await expect(page.getByTestId("param-view-simple")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByTestId("advanced-params-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(page.getByTestId("advanced-params-toggle")).toContainText(
+    "Advanced (46)",
+  );
+  await expect(page.getByTestId("advanced-modified-count")).toBeHidden();
+  await expect(page.getByTestId("preset-panel")).toBeVisible();
+  await expect(page.getByTestId("bed-width")).toBeVisible();
+  await expect(page.getByTestId("bed-depth")).toBeVisible();
+  await expect(page.getByTestId("bed-height")).toBeVisible();
+  await expect(page.getByTestId("bed-margin")).toBeVisible();
+
+  const coreAliases = [
+    "courses",
+    "string_length",
+    "body_length",
+    "body_width",
+    "frets_to_body",
+  ];
+  for (const alias of coreAliases) {
+    await expect(page.getByTestId(`slider-${alias}`)).toBeVisible();
+    await expect(page.getByTestId(`num-${alias}`)).toBeVisible();
+  }
+  await expect(page.locator("#param-groups .param-row:visible")).toHaveCount(5);
+  await expect(page.getByTestId("advanced-param-groups")).toBeHidden();
+  await expect(page.getByTestId("slider-pegbox_depth")).toBeHidden();
+  await expect(page.getByTestId("slider-rose_diameter")).toBeHidden();
+  await expect(page.getByTestId("slider-strap_z")).toBeHidden();
+  await expect(page.getByTestId("slider-bottom_brace1_angle")).toBeHidden();
+  await expect(page.getByTestId("param-group-neck")).toBeHidden();
+  await expect(page.getByTestId("param-group-strings")).toBeHidden();
+  await expect(page.getByTestId("param-group-body")).toBeHidden();
+  await expect(page.getByTestId("param-group-braces")).toBeHidden();
+
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/simple_parameter_view_desktop.png",
+    fullPage: true,
+  });
+
+  await page.getByTestId("slider-string_length").fill("560");
+  await page.getByTestId("slider-string_length").dispatchEvent("input");
+  await expect(page.getByTestId("cli-command")).toContainText(
+    "--set string_length=560",
+  );
+
+  await page.getByTestId("advanced-params-toggle").click();
+  await expect(page.getByTestId("params-panel")).toHaveAttribute(
+    "data-param-view",
+    "advanced",
+  );
+  await expect(page.getByTestId("advanced-params-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.getByTestId("advanced-param-groups")).toBeVisible();
+  await expect(page.locator("#param-groups .param-row:visible")).toHaveCount(51);
+  await expect(page.getByTestId("param-group-neck")).toBeVisible();
+  await expect(page.getByTestId("param-group-strings")).toBeVisible();
+  await expect(page.getByTestId("param-group-body")).toBeVisible();
+  await expect(page.getByTestId("param-group-braces")).toBeVisible();
+  await expect(page.getByTestId("num-string_length")).toHaveValue("560");
+
+  const advancedSlider = page.getByTestId("slider-pegbox_depth");
+  await expect(advancedSlider).toBeVisible();
+  await advancedSlider.fill("24");
+  await advancedSlider.dispatchEvent("input");
+  await expect(page.getByTestId("cli-command")).toContainText("--set pegbox_depth=24");
+  await expect(page.getByTestId("num-pegbox_depth")).toHaveValue("24");
+
+  await page.getByTestId("slider-rose_diameter").fill("80");
+  await page.getByTestId("slider-rose_diameter").dispatchEvent("input");
+  await expect(page.getByTestId("cli-command")).toContainText("--set rose_diameter=80");
+
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/advanced_parameter_view_desktop.png",
+    fullPage: true,
+  });
+
+  await page.getByTestId("param-view-simple").click();
+  await expect(page.getByTestId("params-panel")).toHaveAttribute(
+    "data-param-view",
+    "simple",
+  );
+  await expect(page.getByTestId("advanced-param-groups")).toBeHidden();
+  await expect(page.locator("#param-groups .param-row:visible")).toHaveCount(5);
+  await expect(page.getByTestId("advanced-modified-count")).toBeVisible();
+  await expect(page.getByTestId("advanced-modified-count")).toHaveText("2 modified");
+  await expect(page.getByTestId("num-string_length")).toHaveValue("560");
+  await expect(page.getByTestId("cli-command")).toContainText("--set pegbox_depth=24");
+  await expect(page.getByTestId("cli-command")).toContainText("--set rose_diameter=80");
+
+  await page.getByTestId("advanced-params-toggle").click();
+  await expect(page.getByTestId("num-pegbox_depth")).toHaveValue("24");
+  await expect(page.getByTestId("num-rose_diameter")).toHaveValue("80");
+  await expect(page.getByTestId("num-string_length")).toHaveValue("560");
+
+  await page.getByTestId("reset-preset").click();
+  await expect(page.getByTestId("cli-command")).toHaveText(
+    "python3 -m openlute.build --preset R7 --out out",
+  );
+  await expect(page.getByTestId("num-string_length")).not.toHaveValue("560");
+  await expect(page.getByTestId("num-pegbox_depth")).toHaveValue("20");
+  await expect(page.getByTestId("advanced-modified-count")).toBeHidden();
+  await expect(page.getByTestId("reset-preset")).toBeDisabled();
+
+  await page.getByTestId("param-view-simple").click();
+  await expect(page.locator("#param-groups .param-row:visible")).toHaveCount(5);
+  await expect(page.getByTestId("advanced-modified-count")).toBeHidden();
+
+  expect(pageErrors, pageErrors.join("\n")).toEqual([]);
+  expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+});
+
 test("print-bed preview draws curved part silhouettes on every plate", async ({
   page,
 }) => {

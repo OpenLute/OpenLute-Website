@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { editableNames } from "../engine";
-import { PARAM_GROUPS, allControlSpecs, controlSpec, groupedAliases } from "./catalog";
+import {
+  PARAM_GROUPS,
+  advancedParamAliases,
+  advancedParamGroups,
+  allControlSpecs,
+  controlSpec,
+  coreParamAliases,
+  countModifiedAdvanced,
+  groupedAliases,
+} from "./catalog";
 
 describe("parameter catalog", () => {
   it("covers every editable engine alias exactly once", () => {
@@ -30,5 +39,37 @@ describe("parameter catalog", () => {
 
   it("builds a control spec for every editable name", () => {
     expect(allControlSpecs()).toHaveLength(editableNames().length);
+  });
+
+  it("splits Simple core dials from the 46 Advanced parameters", () => {
+    expect(coreParamAliases()).toEqual([
+      "courses",
+      "string_length",
+      "body_length",
+      "body_width",
+      "frets_to_body",
+    ]);
+    expect(advancedParamGroups().map((group) => group.title)).toEqual([
+      "Neck and pegbox",
+      "Nut, bridge, and rose",
+      "Soundboard, bowl, and strap",
+      "Bracing",
+    ]);
+    expect(advancedParamAliases()).toHaveLength(46);
+    expect(coreParamAliases().length + advancedParamAliases().length).toBe(
+      editableNames().length,
+    );
+  });
+
+  it("counts only Advanced overrides for the collapsed modified badge", () => {
+    expect(countModifiedAdvanced({})).toBe(0);
+    expect(countModifiedAdvanced({ string_length: 550, body_width: 280 })).toBe(0);
+    expect(
+      countModifiedAdvanced({
+        string_length: 550,
+        pegbox_depth: 20,
+        rose_diameter: 80,
+      }),
+    ).toBe(2);
   });
 });
