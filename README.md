@@ -1,5 +1,7 @@
 # openlute-config-params
 
+Live configurator: [https://banto-man.github.io/openlute-config-params/](https://banto-man.github.io/openlute-config-params/)
+
 Browser-based parameter configurator and 3D print-bed previewer for parametric,
 3D-printable lute builds.
 
