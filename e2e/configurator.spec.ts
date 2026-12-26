@@ -194,3 +194,118 @@ test("warns when a centreline split is required", async ({ page }) => {
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
 });
+
+async function canvasPaintedPixels(
+  canvas: import("@playwright/test").Locator,
+): Promise<number> {
+  return canvas.evaluate((node) => {
+    const canvasNode = node as HTMLCanvasElement;
+    const ctx = canvasNode.getContext("2d");
+    if (ctx === null) {
+      return 0;
+    }
+    const { data } = ctx.getImageData(0, 0, canvasNode.width, canvasNode.height);
+    let painted = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i] ?? 0;
+      const g = data[i + 1] ?? 0;
+      const b = data[i + 2] ?? 0;
+      if (r !== 16 || g !== 14 || b !== 11) {
+        painted += 1;
+      }
+    }
+    return painted;
+  });
+}
+
+test("3D view orbits, applies camera presets, and follows parameter changes", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto("/");
+  await expect(page.getByTestId("outline-svg")).toBeVisible();
+  await expect(page.getByTestId("outline-mode-2d")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.getByTestId("outline-mode-3d").click();
+  await expect(page.getByTestId("outline-mode-3d")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const canvas = page.getByTestId("body3d-canvas");
+  await expect(canvas).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("outline-svg")).toBeHidden();
+  await expect.poll(async () => canvasPaintedPixels(canvas)).toBeGreaterThan(800);
+  await expect(canvas).toHaveAttribute("data-rib-count", "11");
+
+  const beforeYaw = Number(await canvas.getAttribute("data-yaw"));
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
+  if (box !== null) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 24);
+    await page.mouse.up();
+  }
+  const afterYaw = Number(await canvas.getAttribute("data-yaw"));
+  expect(afterYaw).not.toBeCloseTo(beforeYaw, 3);
+
+  await page.getByTestId("camera-preset-top").click();
+  await expect(canvas).toHaveAttribute("data-pitch", "1.4200");
+  await page.getByTestId("camera-preset-side").click();
+  await expect(canvas).toHaveAttribute("data-yaw", (Math.PI / 2).toFixed(4));
+  await page.getByTestId("camera-preset-back").click();
+  await expect(canvas).toHaveAttribute("data-yaw", Math.PI.toFixed(4));
+  await page.getByTestId("camera-preset-reset").click();
+  await expect(canvas).toHaveAttribute("data-yaw", "0.7200");
+
+  const beforeZoom = Number(await canvas.getAttribute("data-zoom"));
+  await page.getByTestId("body3d-zoom-in").click();
+  const afterZoom = Number(await canvas.getAttribute("data-zoom"));
+  expect(afterZoom).toBeGreaterThan(beforeZoom);
+
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await page.getByTestId("body3d-canvas").screenshot({
+    path: "/opt/cursor/artifacts/body3d_view_desktop.png",
+  });
+
+  await page.getByTestId("preset-R6-travel").click();
+  await expect(page.getByTestId("cli-command")).toContainText("R6-travel");
+  await expect(canvas).toHaveAttribute("data-rib-count", "9");
+  await expect.poll(async () => canvasPaintedPixels(canvas)).toBeGreaterThan(800);
+
+  await page.getByTestId("slider-body_width").fill("400");
+  await page.getByTestId("slider-body_width").dispatchEvent("input");
+  await expect(page.getByTestId("split-banner")).toContainText(
+    "Centreline split required",
+  );
+  await expect.poll(async () => canvasPaintedPixels(canvas)).toBeGreaterThan(800);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("camera-preset-three-quarter").click();
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toBeVisible();
+  await page.getByTestId("body3d-canvas").screenshot({
+    path: "/opt/cursor/artifacts/body3d_view_mobile.png",
+  });
+
+  await page.getByTestId("outline-mode-2d").click();
+  await expect(page.getByTestId("outline-svg")).toBeVisible();
+  await expect(page.getByTestId("body3d-canvas")).toBeHidden();
+
+  expect(pageErrors, pageErrors.join("\n")).toEqual([]);
+  expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+});

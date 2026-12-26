@@ -21,6 +21,10 @@ print-bed previewer, and copyable `openlute.build` command bar.
 **Unit 3:** side-by-side preset comparison with a ghost outline overlay, plus
 detailed centreline-split bed warnings and half-part fit guidance.
 
+**3D View:** interactive Body Outline preview with a ribbed vaulted bowl,
+orbit controls, and camera presets, generated from the same evaluated
+parameters and B-spline outline as the 2D view.
+
 ## Engine
 
 ```ts
@@ -31,6 +35,7 @@ import {
   checkPrintability,
   compareConfigurations,
   analyzeCentrelineSplit,
+  buildLuteBodyMesh,
   generateBuildCommand,
 } from "./src/engine";
 ```

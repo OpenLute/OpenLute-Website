@@ -60,6 +60,19 @@ export {
   type OutlinePoint,
 } from "./outline";
 export {
+  bowlDepthMm,
+  luteRibCount,
+  buildLuteBodyMesh,
+  type Point3D,
+  type BodyPartTag,
+  type ShadedFace,
+  type Polyline3D,
+  type BoundingBox3D,
+  type EvaluationResult,
+  type Body3dOptions,
+  type LuteBodyMesh,
+} from "./body3d";
+export {
   DEFAULT_BED,
   DEFAULT_MARGIN,
   usableBed,

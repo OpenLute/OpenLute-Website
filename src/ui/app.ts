@@ -1,5 +1,6 @@
-import { PRESETS, type BedSize, type LuteParams } from "../engine";
+import { PRESETS, buildLuteBodyMesh, type BedSize, type LuteParams } from "../engine";
 import { renderBed } from "./bed-view";
+import { createBody3dView, type CameraPreset } from "./body3d-view";
 import { PARAM_GROUPS, controlSpec } from "./catalog";
 import {
   formatDelta,
@@ -77,6 +78,7 @@ export function mountApp(root: HTMLElement): void {
   let state = defaultSession();
   let plate = 0;
   let copyTimer: number | undefined;
+  let outlineMode: "2d" | "3d" = "2d";
 
   root.replaceChildren();
   root.className = "app-shell";
@@ -148,19 +150,114 @@ export function mountApp(root: HTMLElement): void {
 
   const outlinePanel = el("section", { class: "panel preview-panel" }, [
     el("div", { class: "panel-head" }, [
-      el("h2", { text: "Body outline" }),
-      el("p", {
-        class: "panel-note",
-        text: "Clamped cubic B-spline scaled to body length and width, with nut, bridge, rose, neck, and pegbox.",
-      }),
+      el("div", { class: "panel-head-copy" }, [
+        el("h2", { text: "Body outline" }),
+        el("p", {
+          class: "panel-note",
+          id: "outline-panel-note",
+          text: "Clamped cubic B-spline scaled to body length and width, with nut, bridge, rose, neck, and pegbox.",
+        }),
+      ]),
+      el(
+        "div",
+        {
+          class: "view-toggle",
+          role: "tablist",
+          "aria-label": "Body outline view",
+        },
+        [
+          el("button", {
+            type: "button",
+            class: "view-toggle-btn is-active",
+            id: "outline-mode-2d",
+            "data-testid": "outline-mode-2d",
+            "aria-pressed": "true",
+            text: "2D Outline",
+          }),
+          el("button", {
+            type: "button",
+            class: "view-toggle-btn",
+            id: "outline-mode-3d",
+            "data-testid": "outline-mode-3d",
+            "aria-pressed": "false",
+            text: "3D View",
+          }),
+        ],
+      ),
     ]),
-    el("div", { class: "svg-frame" }, [
+    el("div", { class: "svg-frame", id: "outline-2d-frame" }, [
       svgEl({
         id: "outline-svg",
         "data-testid": "outline-svg",
         viewBox: "0 0 100 100",
       }),
     ]),
+    el(
+      "div",
+      {
+        class: "body3d-frame",
+        id: "body3d-frame",
+        hidden: "true",
+      },
+      [
+        el("div", { class: "body3d-stage", id: "body3d-stage" }),
+        el("div", { class: "body3d-toolbar" }, [
+          el("button", {
+            type: "button",
+            class: "ghost-btn",
+            "data-camera-preset": "three-quarter",
+            "data-testid": "camera-preset-three-quarter",
+            text: "3/4",
+          }),
+          el("button", {
+            type: "button",
+            class: "ghost-btn",
+            "data-camera-preset": "top",
+            "data-testid": "camera-preset-top",
+            text: "Top",
+          }),
+          el("button", {
+            type: "button",
+            class: "ghost-btn",
+            "data-camera-preset": "side",
+            "data-testid": "camera-preset-side",
+            text: "Side",
+          }),
+          el("button", {
+            type: "button",
+            class: "ghost-btn",
+            "data-camera-preset": "back",
+            "data-testid": "camera-preset-back",
+            text: "Back",
+          }),
+          el("button", {
+            type: "button",
+            class: "ghost-btn",
+            "data-camera-preset": "reset",
+            "data-testid": "camera-preset-reset",
+            text: "Reset",
+          }),
+          el("button", {
+            type: "button",
+            class: "ghost-btn",
+            id: "body3d-zoom-out",
+            "data-testid": "body3d-zoom-out",
+            text: "−",
+          }),
+          el("button", {
+            type: "button",
+            class: "ghost-btn",
+            id: "body3d-zoom-in",
+            "data-testid": "body3d-zoom-in",
+            text: "+",
+          }),
+        ]),
+        el("p", {
+          class: "panel-note body3d-hint",
+          text: "Drag to orbit, scroll or +/− to zoom. Ribs follow the vaulted bowl.",
+        }),
+      ],
+    ),
   ]);
 
   const bedPanel = el("section", { class: "panel preview-panel" }, [
@@ -556,6 +653,7 @@ export function mountApp(root: HTMLElement): void {
     } else {
       outlineSvg.replaceChildren();
     }
+    renderOutlineMode(view);
 
     const widthInput = must<HTMLInputElement>(root, "#bed-width");
     const depthInput = must<HTMLInputElement>(root, "#bed-depth");
@@ -779,6 +877,55 @@ export function mountApp(root: HTMLElement): void {
     );
   }
 
+  const body3d = createBody3dView(must<HTMLElement>(root, "#body3d-stage"));
+
+  function renderOutlineMode(view: SessionView): void {
+    const twoD = outlineMode === "2d";
+    must<HTMLElement>(root, "#outline-2d-frame").hidden = !twoD;
+    must<HTMLElement>(root, "#body3d-frame").hidden = twoD;
+    must<HTMLButtonElement>(root, "#outline-mode-2d").classList.toggle(
+      "is-active",
+      twoD,
+    );
+    must<HTMLButtonElement>(root, "#outline-mode-3d").classList.toggle(
+      "is-active",
+      !twoD,
+    );
+    must<HTMLButtonElement>(root, "#outline-mode-2d").setAttribute(
+      "aria-pressed",
+      twoD ? "true" : "false",
+    );
+    must<HTMLButtonElement>(root, "#outline-mode-3d").setAttribute(
+      "aria-pressed",
+      twoD ? "false" : "true",
+    );
+    must<HTMLElement>(root, "#outline-panel-note").textContent = twoD
+      ? "Clamped cubic B-spline scaled to body length and width, with nut, bridge, rose, neck, and pegbox."
+      : "Vaulted ribbed bowl lofted from the same B-spline outline, with neck, pegbox, rose, and bridge.";
+
+    const params = view.params;
+    if (params === undefined) {
+      body3d.setScene(undefined);
+      return;
+    }
+    const mesh = buildLuteBodyMesh({
+      params,
+      outline: view.outline,
+      centrelineSplit: view.split?.needed === true,
+    });
+    const ghost =
+      state.compareEnabled && view.compareParams !== undefined
+        ? buildLuteBodyMesh({
+            params: view.compareParams,
+            outline: view.compareOutline,
+          })
+        : undefined;
+    body3d.setScene(mesh, ghost);
+    if (!twoD) {
+      body3d.render();
+    }
+  }
+
   function renderSplit(view: SessionView): void {
     fillSplitBanner(must<HTMLElement>(root, "#split-banner"), view);
     fillSplitBanner(must<HTMLElement>(root, "#validation-split"), view);
@@ -821,6 +968,38 @@ export function mountApp(root: HTMLElement): void {
     }
     host.append(list);
   }
+
+  must<HTMLButtonElement>(root, "#outline-mode-2d").addEventListener("click", () => {
+    outlineMode = "2d";
+    render();
+  });
+  must<HTMLButtonElement>(root, "#outline-mode-3d").addEventListener("click", () => {
+    outlineMode = "3d";
+    render();
+  });
+  must<HTMLElement>(root, "#body3d-frame").addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const presetBtn = target.closest<HTMLButtonElement>("[data-camera-preset]");
+    const preset = presetBtn?.dataset.cameraPreset;
+    if (
+      preset === "three-quarter" ||
+      preset === "top" ||
+      preset === "side" ||
+      preset === "back" ||
+      preset === "reset"
+    ) {
+      body3d.setPreset(preset as CameraPreset);
+    }
+  });
+  must<HTMLButtonElement>(root, "#body3d-zoom-in").addEventListener("click", () => {
+    body3d.zoomBy(1.12);
+  });
+  must<HTMLButtonElement>(root, "#body3d-zoom-out").addEventListener("click", () => {
+    body3d.zoomBy(1 / 1.12);
+  });
 
   must<HTMLButtonElement>(root, "#compare-toggle").addEventListener("click", () => {
     state = withCompareEnabled(state, !state.compareEnabled);

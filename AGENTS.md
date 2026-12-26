@@ -29,6 +29,7 @@ Engine modules:
 | `params.ts`       | OL-R1 defaults, derived formulas, `pegHoles` / `nutStrings` / `bridgeHoles` / `roseSpan` |
 | `validate.ts`     | `validateOverrides` structured issues                                                    |
 | `outline.ts`      | clamped cubic B-spline + `sampleOutline`                                                 |
+| `body3d.ts`       | pure 3D lute mesh: soundboard deck, ribbed bowl, neck/pegbox, rose, bridge, split plane  |
 | `printability.ts` | estimated part boxes, Z-rotation bed fit, centreline-split flag                          |
 | `split.ts`        | centreline-split analysis, half-part fit, overflow, minimum unsplit bed width            |
 | `compare.ts`      | signed parameter / derived-metric / plate / bed-fit deltas against a baseline            |

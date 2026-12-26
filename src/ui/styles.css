@@ -141,6 +141,35 @@ h2 {
   font-size: 13px;
 }
 
+.panel-head-copy {
+  min-width: 0;
+}
+
+.view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg-raise);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.view-toggle-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.view-toggle-btn.is-active {
+  background: var(--brass);
+  color: #1a130c;
+}
+
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -393,6 +422,47 @@ h2 {
   width: 100%;
   height: auto;
   min-height: 240px;
+}
+
+.body3d-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.body3d-frame[hidden],
+.svg-frame[hidden] {
+  display: none;
+}
+
+.body3d-stage {
+  background: #100e0b;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  min-height: 380px;
+  touch-action: none;
+}
+
+.body3d-stage canvas {
+  display: block;
+  width: 100%;
+  height: 380px;
+  cursor: grab;
+}
+
+.body3d-stage canvas:active {
+  cursor: grabbing;
+}
+
+.body3d-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.body3d-hint {
+  margin: 0;
 }
 
 .body-outline {
@@ -675,6 +745,12 @@ h2 {
   .cli-head {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .body3d-stage,
+  .body3d-stage canvas {
+    min-height: 260px;
+    height: 260px;
   }
 
   .app-grid,
