@@ -25,9 +25,10 @@ detailed centreline-split bed warnings and half-part fit guidance.
 Three.js WebGL orbit controls, and camera presets, generated from the same
 evaluated parameters and B-spline outline as the 2D view.
 
-**CAD STL presets:** unmodified R7 shows the real 16-part OpenLute OL-R1
-FreeCAD assembly and offers direct STL / zip downloads (CERN-OHL-S-2.0).
-Tweaking any parameter switches back to the live parametric preview.
+**CAD STL presets:** unmodified `R7`, `R8`, `R6-travel`, `R7-travel`, and
+`R7-slim` show the real 16-part FreeCAD assembly for that preset and offer
+direct STL / zip downloads (CERN-OHL-S-2.0). Tweaking any parameter switches
+back to the live parametric preview.
 
 ## Engine
 

@@ -1273,7 +1273,7 @@ export function mountApp(root: HTMLElement): void {
       el("p", {
         class: "panel-note stl-attribution",
         "data-testid": "stl-attribution",
-        text: "Baked R7 meshes are from upstream OpenLute OL-R1 (CERN-OHL-S-2.0). Independent companion; not an official OpenLute product.",
+        text: "Baked preset meshes are from the OpenLute OL-R1 design (CERN-OHL-S-2.0). Independent companion; not an official OpenLute product.",
       }),
     );
   }

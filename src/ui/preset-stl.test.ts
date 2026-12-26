@@ -24,17 +24,16 @@ afterEach(() => {
 });
 
 describe("preset STL manifest helpers", () => {
-  it("parses the baked R7 pack and keeps room for later preset ids", () => {
+  it("parses baked 16-part packs for all five presets", () => {
     const manifest = parsePresetMeshManifest(manifestJson);
-    const pack = manifest.presets.r7;
-    expect(pack).toBeDefined();
-    if (pack === undefined) {
-      return;
-    }
-    expect(pack.presetId).toBe("r7");
-    expect(pack.license).toBe("CERN-OHL-S-2.0");
-    expect(pack.parts).toHaveLength(16);
-    expect(pack.parts.map((part) => part.id)).toEqual([
+    const expected = [
+      ["r7", "R7 (OL-R1 7-course)", "r7/R7_all_stls.zip"],
+      ["r8", "R8 (8-course)", "r8/R8_all_stls.zip"],
+      ["r6-travel", "R6-travel (6-course travel)", "r6-travel/R6-travel_all_stls.zip"],
+      ["r7-travel", "R7-travel (7-course travel)", "r7-travel/R7-travel_all_stls.zip"],
+      ["r7-slim", "R7-slim (7-course slim)", "r7-slim/R7-slim_all_stls.zip"],
+    ] as const;
+    const partIds = [
       "Neck",
       "Pegbox",
       "Fretboard",
@@ -51,12 +50,27 @@ describe("preset STL manifest helpers", () => {
       "BowlBottom",
       "BowlTop",
       "StrapHandle",
-    ]);
-    expect(pack.zipFile).toBe("r7/R7_all_stls.zip");
-    expect(pack.parts.every((part) => part.sizeBytes > 0)).toBe(true);
-    expect(manifest.presets.r8).toBeUndefined();
+    ];
+    for (const [presetId, label, zipFile] of expected) {
+      const pack = manifest.presets[presetId];
+      expect(pack).toBeDefined();
+      if (pack === undefined) {
+        continue;
+      }
+      expect(pack.presetId).toBe(presetId);
+      expect(pack.label).toBe(label);
+      expect(pack.license).toBe("CERN-OHL-S-2.0");
+      expect(pack.parts).toHaveLength(16);
+      expect(pack.parts.map((part) => part.id)).toEqual(partIds);
+      expect(pack.zipFile).toBe(zipFile);
+      expect(pack.zipSizeBytes).toBeGreaterThan(0);
+      expect(pack.parts.every((part) => part.sizeBytes > 0)).toBe(true);
+    }
     expect(bakedPackForPreset(manifest, "R7")?.presetId).toBe("r7");
-    expect(bakedPackForPreset(manifest, "R8")).toBeUndefined();
+    expect(bakedPackForPreset(manifest, "R8")?.presetId).toBe("r8");
+    expect(bakedPackForPreset(manifest, "R6-travel")?.presetId).toBe("r6-travel");
+    expect(bakedPackForPreset(manifest, "R7-travel")?.presetId).toBe("r7-travel");
+    expect(bakedPackForPreset(manifest, "R7-slim")?.presetId).toBe("r7-slim");
   });
 
   it("rejects a malformed manifest", () => {

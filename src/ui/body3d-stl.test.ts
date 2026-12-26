@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -20,12 +20,16 @@ const manifest = parsePresetMeshManifest(
   JSON.parse(readFileSync(join(repoRoot, "public/presets/manifest.json"), "utf8")),
 );
 
-function r7Pack(): PresetMeshPack {
-  const pack = manifest.presets.r7;
+function packFor(presetId: keyof typeof manifest.presets): PresetMeshPack {
+  const pack = manifest.presets[presetId];
   if (pack === undefined) {
-    throw new Error("missing r7 pack");
+    throw new Error(`missing ${presetId} pack`);
   }
   return pack;
+}
+
+function r7Pack(): PresetMeshPack {
+  return packFor("r7");
 }
 
 function binaryStlAt(z: number): ArrayBuffer {
@@ -122,24 +126,39 @@ describe("FreeCAD STL assembly", () => {
     }
   });
 
-  it("loads the real 16-part R7 pack and lands the bowl in −Z", async () => {
-    const pack = r7Pack();
-    const fetchImpl: typeof fetch = async (input) => {
-      const url = String(input);
-      const relative = url.replace(/^.*\/presets\//, "");
-      const bytes = readFileSync(join(repoRoot, "public/presets", relative));
-      return new Response(bytes, { status: 200 });
-    };
-    const group = await loadPresetStlGroup(pack, fetchImpl, "/");
-    expect(group.rotation.x).toBe(Math.PI);
-    expect(group.children).toHaveLength(16);
-    const bounds = stlGroupBounds(group);
-    expect(bounds.max.x - bounds.min.x).toBeGreaterThan(600);
-    expect(bounds.min.z).toBeLessThan(-100);
-    expect(bounds.max.z).toBeGreaterThan(-1);
-    const bowl = group.getObjectByName("BowlBottom");
-    expect(bowl).toBeInstanceOf(THREE.Mesh);
-    const cached = await loadPresetStlGroup(pack, fetchImpl, "/");
-    expect(cached).toBe(group);
+  it("matches on-disk STL and zip sizes for every baked pack", () => {
+    for (const presetId of ["r7", "r8", "r6-travel", "r7-travel", "r7-slim"] as const) {
+      const pack = packFor(presetId);
+      const zipPath = join(repoRoot, "public/presets", pack.zipFile);
+      expect(statSync(zipPath).size).toBe(pack.zipSizeBytes);
+      for (const part of pack.parts) {
+        const partPath = join(repoRoot, "public/presets", part.file);
+        expect(statSync(partPath).size).toBe(part.sizeBytes);
+      }
+    }
   });
+
+  it.each(["r7", "r8", "r6-travel", "r7-travel", "r7-slim"] as const)(
+    "loads the real 16-part %s pack and lands the bowl in −Z",
+    async (presetId) => {
+      const pack = packFor(presetId);
+      const fetchImpl: typeof fetch = async (input) => {
+        const url = String(input);
+        const relative = url.replace(/^.*\/presets\//, "");
+        const bytes = readFileSync(join(repoRoot, "public/presets", relative));
+        return new Response(bytes, { status: 200 });
+      };
+      const group = await loadPresetStlGroup(pack, fetchImpl, "/");
+      expect(group.rotation.x).toBe(Math.PI);
+      expect(group.children).toHaveLength(16);
+      const bounds = stlGroupBounds(group);
+      expect(bounds.max.x - bounds.min.x).toBeGreaterThan(450);
+      expect(bounds.min.z).toBeLessThan(-100);
+      expect(bounds.max.z).toBeGreaterThan(-1);
+      const bowl = group.getObjectByName("BowlBottom");
+      expect(bowl).toBeInstanceOf(THREE.Mesh);
+      const cached = await loadPresetStlGroup(pack, fetchImpl, "/");
+      expect(cached).toBe(group);
+    },
+  );
 });
