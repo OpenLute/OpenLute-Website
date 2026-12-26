@@ -1,11 +1,62 @@
 # openlute-config-params
 
-Browser-based parameter configurator and 3D print-bed previewer for parametric, 3D-printable lute builds.
+Browser-based parameter configurator and 3D print-bed previewer for parametric,
+3D-printable lute builds.
+
+This repository is the web companion to the OpenLute OL-R1 Renaissance lute
+(upstream: [OpenLute/OpenLute](https://github.com/OpenLute/OpenLute),
+CERN-OHL-S-2.0). Parameter formulas, presets, tested limits, the body outline,
+and the `openlute.build` CLI come from Matt's `openlute-freecad` reconstruction.
 
 ## Status
 
-This repository is being initialized. Upcoming work will arrive via pull requests.
+**Unit 1:** Vite + TypeScript scaffold, GitHub Actions CI, and the pure
+`src/engine/` parameter / validation / outline / printability / CLI engine.
+
+**Unit 2** (later): interactive UI and 2D/3D previewer.
+
+## Engine
+
+```ts
+import {
+  resolvePreset,
+  validateOverrides,
+  computeParams,
+  checkPrintability,
+  generateBuildCommand,
+} from "./src/engine";
+```
+
+Presets: `R7` (OL-R1), `R8`, `R6-travel`, `R7-travel`, `R7-slim`.
+
+Default printer bed: 305 × 305 × 280 mm, 3 mm margin, Z rotation allowed.
+
+Build command shape:
+
+```
+python3 -m openlute.build --preset R7 [--set key=value ...] [--bed WxDxH] [--margin M] --out DIR
+```
+
+## Develop
+
+```
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run dev
+```
+
+See [AGENTS.md](AGENTS.md) for architecture and invariants.
 
 ## Security and hygiene
 
-This is a public repository. Never commit secrets, tokens, credentials, private keys, or local environment files (for example `.env`). Keep those files local, and use `.env.example` only for non-secret configuration templates.
+This is a public repository. Never commit secrets, tokens, credentials, private
+keys, or local environment files (for example `.env`). Keep those files local,
+and use `.env.example` only for non-secret configuration templates.
+
+## Licence
+
+The OpenLute design this project configures is CERN-OHL-S-2.0. See the upstream
+repository for licence and attribution. The OpenLute name and branding are not
+granted by that licence.

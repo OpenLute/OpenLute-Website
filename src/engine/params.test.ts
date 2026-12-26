@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  REFERENCE_PARAMS,
+  bridgeHoles,
+  computeParams,
+  nutStrings,
+  pegHoles,
+  roseSpan,
+} from "./params";
+import { resolvePreset } from "./presets";
+
+describe("computeParams OL-R1 reference", () => {
+  it("matches the measured OL-R1 derived values", () => {
+    const p = REFERENCE_PARAMS;
+    expect(p.string_length).toBe(596.32);
+    expect(p.body_length).toBe(433.11);
+    expect(p.body_width).toBe(291.6);
+    expect(p.string_nut_x).toBeCloseTo(647.63, 10);
+    expect(p.string_bridge_x).toBeCloseTo(51.31, 10);
+    expect(p.neck_length).toBeCloseTo(238.6, 10);
+    expect(p.string_spread_nut).toBeCloseTo(54.72, 10);
+    expect(p.string_spread_bridge).toBeCloseTo(85.0002, 10);
+    expect(p.pegbox_length).toBeCloseTo(185.0, 10);
+    expect(p.soundboard_split_x).toBeCloseTo(200.0, 10);
+    expect(p.bowl_split_x).toBeCloseTo(217.0, 10);
+    expect(p.rose_x).toBeCloseTo(260.0, 10);
+    expect(p.neck_width_heel).toBeCloseTo(78.01, 8);
+    expect(p.neck_width_end).toBeCloseTo(64.17, 8);
+    expect(p.pegbox_width).toBeCloseTo(56.72, 8);
+    expect(p.bridge_length).toBeCloseTo(100.0, 8);
+    expect(p.frets_to_body).toBeCloseTo(7.719235457250597, 12);
+  });
+
+  it("passes the four pure geometry checks at the reference", () => {
+    const p = REFERENCE_PARAMS;
+    expect(pegHoles(p)).toHaveLength(13);
+    expect(nutStrings(p)).toHaveLength(13);
+    expect(bridgeHoles(p)).toHaveLength(13);
+    const rose = roseSpan(p);
+    expect(rose.lo).toBeCloseTo(217.6115, 4);
+    expect(rose.hi).toBeCloseTo(302.3885, 4);
+  });
+
+  it("derives pegbox length from courses", () => {
+    expect(computeParams({ courses: 6 }).pegbox_length).toBeCloseTo(161.69, 10);
+    expect(computeParams({ courses: 8 }).pegbox_length).toBeCloseTo(208.31, 10);
+  });
+
+  it("rejects derived and unknown overrides", () => {
+    expect(() => computeParams({ neck_length: 200 })).toThrow(/derived/);
+    expect(() => computeParams({ not_a_param: 1 })).toThrow(/not a parameter/);
+  });
+});
+
+describe("preset derived geometry", () => {
+  it("computes travel-preset body and string values", () => {
+    const { overrides } = resolvePreset("R6-travel");
+    const p = computeParams(overrides);
+    expect(p.courses).toBe(6);
+    expect(p.string_length).toBe(550);
+    expect(p.body_length).toBe(399.47);
+    expect(p.body_width).toBe(268.95);
+    expect(p.pegbox_length).toBeCloseTo(161.69, 10);
+  });
+});

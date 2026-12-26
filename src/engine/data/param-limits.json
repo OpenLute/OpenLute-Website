@@ -1,0 +1,639 @@
+{
+  "body_length": {
+    "reference": 433.11,
+    "down": {
+      "last_ok": 389.79900000000004,
+      "first_fail": 346.48800000000006,
+      "reason": "overlap BottomBrace3 BowlBottom 2.997; solids SoundboardBottom 2"
+    },
+    "up": {
+      "last_ok": 649.665,
+      "first_fail": 866.22,
+      "reason": "solids SoundboardBottom 2"
+    }
+  },
+  "string_length": {
+    "reference": 596.32,
+    "down": {
+      "last_ok": 357.79200000000003,
+      "first_fail": 298.16,
+      "reason": "solids SoundboardBottom 2"
+    },
+    "up": {
+      "last_ok": 655.9520000000001,
+      "first_fail": 715.5840000000001,
+      "reason": "solids SoundboardBottom 2"
+    }
+  },
+  "frets_to_body": {
+    "reference": 7.719235457250597,
+    "down": {
+      "last_ok": 5.403464820075418,
+      "first_fail": 4.631541274350358,
+      "reason": "solids SoundboardBottom 2"
+    },
+    "up": {
+      "last_ok": 15.438470914501194,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "nut_course_pitch": {
+    "reference": 9.12,
+    "down": {
+      "last_ok": 4.56,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 18.24,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bridge_course_pitch": {
+    "reference": 14.1667,
+    "down": {
+      "last_ok": 7.08335,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 21.25005,
+      "first_fail": 28.3334,
+      "reason": "solids BowlTop 2"
+    }
+  },
+  "neck_margin_heel": {
+    "reference": 11.335231610544682,
+    "down": {
+      "last_ok": 5.667615805272341,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 22.670463221089364,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "neck_margin_end": {
+    "reference": 8.59539883619533,
+    "down": {
+      "last_ok": 6.0167791853367305,
+      "first_fail": 5.157239301717198,
+      "reason": "rejected: slot 0 (y=27.88) has its outer wall at 28.38, within 0.5 of the nut side 28.69; check nut_course_pitch"
+    },
+    "up": {
+      "last_ok": 17.19079767239066,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "pegbox_depth": {
+    "reference": 20.0,
+    "down": {
+      "last_ok": 10.0,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 40.0,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "pegbox_width_ratio": {
+    "reference": 0.8839021349540284,
+    "down": {
+      "last_ok": 0.4419510674770142,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 1.7678042699080567,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "pegbox_min_width": {
+    "reference": 56.72,
+    "down": {
+      "last_ok": 28.36,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 113.44,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "peg_hole_edge_offset": {
+    "reference": 10.0,
+    "down": {
+      "last_ok": -10.0,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 30.0,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "peg_hole_bottom_offset": {
+    "reference": 30.18,
+    "down": {
+      "last_ok": 10.18,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 50.18,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "peg_hole_pitch": {
+    "reference": 11.655,
+    "down": {
+      "last_ok": 5.8275,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 23.31,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "nut_pair_gap": {
+    "reference": 2.3,
+    "down": {
+      "last_ok": 1.15,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 4.6,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "nut_string_offset": {
+    "reference": 0.52,
+    "down": {
+      "last_ok": -1.48,
+      "first_fail": -4.48,
+      "reason": "rejected: slot 11 (y=-29.54) has its outer wall at 30.04, within 0.5 of the nut side 30.53; check nut_course_pitch"
+    },
+    "up": {
+      "last_ok": 0.52,
+      "first_fail": 2.52,
+      "reason": "rejected: slot 0 (y=29.88) has its outer wall at 30.38, within 0.5 of the nut side 30.53; check nut_course_pitch"
+    }
+  },
+  "body_width": {
+    "reference": 291.6,
+    "down": {
+      "last_ok": 233.28000000000003,
+      "first_fail": 204.12,
+      "reason": "rejected: recompute failed: Inlay"
+    },
+    "up": {
+      "last_ok": 437.40000000000003,
+      "first_fail": 583.2,
+      "reason": "overlap BottomBrace4 BowlBottom 76.631; overlap BowlBottom BowlTop 53053.375"
+    }
+  },
+  "soundboard_split_x_ratio": {
+    "reference": 0.46177645401860956,
+    "down": {
+      "last_ok": 0.43868763131767907,
+      "first_fail": 0.41559880861674864,
+      "reason": "solids BowlBottom 0"
+    },
+    "up": {
+      "last_ok": 0.48486527671954005,
+      "first_fail": 0.5079540994204705,
+      "reason": "rejected: rose x 217.6 \u2192 302.4 is off the top half (220.0 \u2192 433.1)"
+    }
+  },
+  "bridge_pair_gap": {
+    "reference": 5.0,
+    "down": {
+      "last_ok": 2.5,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 10.0,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bridge_string_offset": {
+    "reference": -2.878,
+    "down": {
+      "last_ok": -22.878,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 17.122,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bridge_end_treble": {
+    "reference": 9.999899999999997,
+    "down": {
+      "last_ok": 4.999949999999998,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 19.999799999999993,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bridge_end_bass": {
+    "reference": 4.999899999999997,
+    "down": {
+      "last_ok": 2.4999499999999983,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 9.999799999999993,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "rose_x_ratio": {
+    "reference": 0.6003093902241925,
+    "down": {
+      "last_ok": 0.6003093902241925,
+      "first_fail": 0.5702939207129828,
+      "reason": "rejected: rose x 204.6 \u2192 289.4 is off the top half (200.0 \u2192 433.1)"
+    },
+    "up": {
+      "last_ok": 0.7804022072914503,
+      "first_fail": 0.9004640853362887,
+      "reason": "rejected: rose x 347.6 \u2192 432.4 is off the top half (200.0 \u2192 433.1)"
+    }
+  },
+  "bottom_brace1_x_ratio": {
+    "reference": 0.3267068412181663,
+    "down": {
+      "last_ok": 0.29403615709634967,
+      "first_fail": 0.26136547297453305,
+      "reason": "overlap BottomBrace1 BottomBrace2 2620.800"
+    },
+    "up": {
+      "last_ok": 0.49006026182724943,
+      "first_fail": 0.6534136824363326,
+      "reason": "overlap BottomBrace1 BowlTop 26.244"
+    }
+  },
+  "bottom_brace1_y_ratio": {
+    "reference": 0.0,
+    "down": {
+      "last_ok": -0.07,
+      "first_fail": -0.14,
+      "reason": "overlap BottomBrace1 BowlBottom 57.481"
+    },
+    "up": {
+      "last_ok": 0.07,
+      "first_fail": 0.14,
+      "reason": "overlap BottomBrace1 BowlBottom 57.481"
+    }
+  },
+  "bottom_brace1_angle": {
+    "reference": 90.0,
+    "down": {
+      "last_ok": 80.0,
+      "first_fail": 70.0,
+      "reason": "overlap BottomBrace1 BottomBrace2 210.514"
+    },
+    "up": {
+      "last_ok": 100.0,
+      "first_fail": 110.0,
+      "reason": "overlap BottomBrace1 BottomBrace2 210.514"
+    }
+  },
+  "bottom_brace1_length_ratio": {
+    "reference": 0.8916323731138546,
+    "down": {
+      "last_ok": 0.4458161865569273,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.9362139917695473,
+      "first_fail": 0.9807956104252401,
+      "reason": "overlap BottomBrace1 BowlBottom 0.323"
+    }
+  },
+  "bottom_brace2_x_ratio": {
+    "reference": 0.2574403731153748,
+    "down": {
+      "last_ok": 0.24456835445960606,
+      "first_fail": 0.23169633580383733,
+      "reason": "overlap BottomBrace2 BottomBrace3 14.850"
+    },
+    "up": {
+      "last_ok": 0.5148807462307496,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bottom_brace2_y_ratio": {
+    "reference": 0.0,
+    "down": {
+      "last_ok": -0.07,
+      "first_fail": -0.14,
+      "reason": "overlap BottomBrace2 BowlBottom 65.322"
+    },
+    "up": {
+      "last_ok": 0.07,
+      "first_fail": 0.14,
+      "reason": "overlap BottomBrace2 BowlBottom 65.322"
+    }
+  },
+  "bottom_brace2_angle": {
+    "reference": 90.0,
+    "down": {
+      "last_ok": 80.0,
+      "first_fail": 70.0,
+      "reason": "overlap BottomBrace1 BottomBrace2 210.514"
+    },
+    "up": {
+      "last_ok": 100.0,
+      "first_fail": 110.0,
+      "reason": "overlap BottomBrace1 BottomBrace2 210.514"
+    }
+  },
+  "bottom_brace2_length_ratio": {
+    "reference": 0.8916323731138546,
+    "down": {
+      "last_ok": 0.4458161865569273,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.9362139917695473,
+      "first_fail": 0.9807956104252401,
+      "reason": "overlap BottomBrace2 BowlBottom 5.010"
+    }
+  },
+  "bottom_brace3_x_ratio": {
+    "reference": 0.12006187804483849,
+    "down": {
+      "last_ok": 0.12006187804483849,
+      "first_fail": 0.11405878414259656,
+      "reason": "overlap BottomBrace3 BowlBottom 19.417"
+    },
+    "up": {
+      "last_ok": 0.13206806584932235,
+      "first_fail": 0.1440742536538062,
+      "reason": "overlap BottomBrace2 BottomBrace3 8.640"
+    }
+  },
+  "bottom_brace3_y_ratio": {
+    "reference": 0.0,
+    "down": {
+      "last_ok": -0.03,
+      "first_fail": -0.07,
+      "reason": "overlap BottomBrace3 BowlBottom 3.354"
+    },
+    "up": {
+      "last_ok": 0.03,
+      "first_fail": 0.07,
+      "reason": "overlap BottomBrace3 BowlBottom 3.354"
+    }
+  },
+  "bottom_brace3_angle": {
+    "reference": 0.0,
+    "down": {
+      "last_ok": -45.0,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 45.0,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bottom_brace3_length_ratio": {
+    "reference": 0.23088822700930478,
+    "down": {
+      "last_ok": 0.11544411350465239,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.23088822700930478,
+      "first_fail": 0.24243263835977003,
+      "reason": "overlap BottomBrace3 BowlBottom 18.487"
+    }
+  },
+  "bottom_brace4_x_ratio": {
+    "reference": 0.13524277897070028,
+    "down": {
+      "last_ok": 0.10819422317656023,
+      "first_fail": 0.09466994527949019,
+      "reason": "overlap BottomBrace4 BowlBottom 0.435"
+    },
+    "up": {
+      "last_ok": 0.17581561266191037,
+      "first_fail": 0.20286416845605043,
+      "reason": "overlap BottomBrace2 BottomBrace4 21.438"
+    }
+  },
+  "bottom_brace4_y_ratio": {
+    "reference": -0.45703017832647463,
+    "down": {
+      "last_ok": -0.5970301783264746,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": -0.3170301783264746,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bottom_brace4_angle": {
+    "reference": 45.0,
+    "down": {
+      "last_ok": 0.0,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 90.0,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "bottom_brace4_length_ratio": {
+    "reference": 0.2400548696844993,
+    "down": {
+      "last_ok": 0.12002743484224965,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.3120713305898491,
+      "first_fail": 0.36008230452674894,
+      "reason": "overlap BottomBrace4 BowlBottom 0.889"
+    }
+  },
+  "top_brace1_x_ratio": {
+    "reference": 0.746923414375101,
+    "down": {
+      "last_ok": 0.3734617071875505,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.7842695850938561,
+      "first_fail": 0.8216157558126111,
+      "reason": "overlap TopBrace1 BowlTop 23.167"
+    }
+  },
+  "top_brace1_y_ratio": {
+    "reference": 0.0,
+    "down": {
+      "last_ok": -0.07,
+      "first_fail": -0.14,
+      "reason": "overlap TopBrace1 BowlTop 36.223"
+    },
+    "up": {
+      "last_ok": 0.07,
+      "first_fail": 0.14,
+      "reason": "overlap TopBrace1 BowlTop 36.223"
+    }
+  },
+  "top_brace1_angle": {
+    "reference": 90.0,
+    "down": {
+      "last_ok": 70.0,
+      "first_fail": 45.0,
+      "reason": "overlap TopBrace1 TopBrace2 101.823"
+    },
+    "up": {
+      "last_ok": 110.0,
+      "first_fail": 135.0,
+      "reason": "overlap TopBrace1 TopBrace2 101.823"
+    }
+  },
+  "top_brace1_length_ratio": {
+    "reference": 0.6515775034293553,
+    "down": {
+      "last_ok": 0.32578875171467764,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.7167352537722909,
+      "first_fail": 0.7818930041152263,
+      "reason": "overlap TopBrace1 BowlTop 43.340"
+    }
+  },
+  "top_brace2_x_ratio": {
+    "reference": 0.8462053519891021,
+    "down": {
+      "last_ok": 0.42310267599455104,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.8462053519891021,
+      "first_fail": 0.8885156195885572,
+      "reason": "overlap TopBrace2 BowlTop 10.531"
+    }
+  },
+  "top_brace2_y_ratio": {
+    "reference": 0.0,
+    "down": {
+      "last_ok": -0.03,
+      "first_fail": -0.07,
+      "reason": "overlap TopBrace2 BowlTop 0.045"
+    },
+    "up": {
+      "last_ok": 0.03,
+      "first_fail": 0.07,
+      "reason": "overlap TopBrace2 BowlTop 0.045"
+    }
+  },
+  "top_brace2_angle": {
+    "reference": 90.0,
+    "down": {
+      "last_ok": 80.0,
+      "first_fail": 70.0,
+      "reason": "overlap TopBrace2 BowlTop 6.851"
+    },
+    "up": {
+      "last_ok": 100.0,
+      "first_fail": 110.0,
+      "reason": "overlap TopBrace2 BowlTop 6.851"
+    }
+  },
+  "top_brace2_length_ratio": {
+    "reference": 0.51440329218107,
+    "down": {
+      "last_ok": 0.257201646090535,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.565843621399177,
+      "first_fail": 0.6172839506172839,
+      "reason": "overlap TopBrace2 BowlTop 56.735"
+    }
+  },
+  "connector_length_ratio": {
+    "reference": 0.8573388203017832,
+    "down": {
+      "last_ok": 0.4286694101508916,
+      "first_fail": null,
+      "reason": null
+    },
+    "up": {
+      "last_ok": 0.9430727023319616,
+      "first_fail": 1.02880658436214,
+      "reason": "overlap SoundboardConnector BowlBottom 468.074"
+    }
+  },
+  "bowl_split_offset": {
+    "reference": 17.0,
+    "down": {
+      "last_ok": 17.0,
+      "first_fail": 15.0,
+      "reason": "overlap BowlBottom BowlTop 3.979"
+    },
+    "up": {
+      "last_ok": 37.0,
+      "first_fail": null,
+      "reason": null
+    }
+  },
+  "strap_z": {
+    "reference": 35.0,
+    "down": {
+      "last_ok": 25.0,
+      "first_fail": 15.0,
+      "reason": "solids StrapHandle 0"
+    },
+    "up": {
+      "last_ok": 75.0,
+      "first_fail": null,
+      "reason": null
+    }
+  }
+}

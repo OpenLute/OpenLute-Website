@@ -1,0 +1,78 @@
+/** Public API of the pure OpenLute parameter engine. No DOM imports. */
+export type { LuteParams, MutableLuteParams, ParamOverrides } from "./types";
+export {
+  PARAM_ROWS,
+  PARAM_KIND,
+  isEditableAlias,
+  type ParamKind,
+  type ParamRow,
+} from "./rows";
+export {
+  ParamError,
+  REFERENCE_PARAMS,
+  computeParams,
+  paramNames,
+  editableNames,
+  courseY,
+  nutExpected,
+  pegHoles,
+  nutStrings,
+  bridgeHoles,
+  roseSpan,
+  GEOMETRY_CHECKS,
+} from "./params";
+export {
+  PARAM_LIMITS,
+  TESTED_RANGES,
+  loadLimits,
+  limitFor,
+  outOfRangeReason,
+  type ParamLimit,
+  type LimitDirection,
+  type TestedRange,
+} from "./limits";
+export {
+  PRESETS,
+  RENAMED,
+  presetNames,
+  loadPreset,
+  resolvePreset,
+  canonicalPresetName,
+  renameNote,
+  UnknownPresetError,
+  type Preset,
+  type ResolvedPreset,
+} from "./presets";
+export {
+  validateOverrides,
+  type ValidationIssue,
+  type ValidationCode,
+} from "./validate";
+export {
+  OUTLINE_POLES,
+  OUTLINE_KNOTS,
+  OUTLINE_MULTS,
+  OUTLINE_KNOT_VECTOR,
+  DEGREE,
+  bsplinePoint,
+  sampleOutline,
+  sampleOutlineSide,
+  type OutlinePoint,
+} from "./outline";
+export {
+  DEFAULT_BED,
+  DEFAULT_MARGIN,
+  usableBed,
+  hull,
+  footprint,
+  bestFootprint,
+  estimateParts,
+  bedProblems,
+  needsCentrelineSplit,
+  checkPrintability,
+  type BedSize,
+  type PartBox,
+  type PartFit,
+  type PrintabilityReport,
+} from "./printability";
+export { generateBuildCommand, quoteShell, type BuildCommandOptions } from "./cli";
