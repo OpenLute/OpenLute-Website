@@ -34,23 +34,47 @@ function pathFrom(points: readonly OutlinePoint[]): string {
   return commands.join(" ");
 }
 
+export interface OutlineComparison {
+  readonly name: string;
+  readonly params: LuteParams;
+  readonly outline: readonly OutlinePoint[];
+}
+
+export interface OutlineRenderOptions {
+  readonly comparison?: OutlineComparison;
+  readonly centrelineSplit?: boolean;
+}
+
 export function renderOutline(
   host: SVGSVGElement,
   params: LuteParams,
   outline: readonly OutlinePoint[],
+  options: OutlineRenderOptions = {},
 ): void {
   host.replaceChildren();
 
-  const neckEnd = params.pegbox_front_x;
+  const comparison = options.comparison;
+  const neckEnd = Math.max(
+    params.pegbox_front_x,
+    comparison?.params.pegbox_front_x ?? 0,
+  );
   const pad = 28;
   const minX = -pad;
   const maxX = neckEnd + pad;
-  const half = Math.max(params.body_width / 2, params.pegbox_half_bottom) + pad;
+  const half =
+    Math.max(
+      params.body_width / 2,
+      params.pegbox_half_bottom,
+      comparison === undefined ? 0 : comparison.params.body_width / 2,
+      comparison === undefined ? 0 : comparison.params.pegbox_half_bottom,
+    ) + pad;
   host.setAttribute("viewBox", `${minX} ${-half} ${maxX - minX} ${half * 2}`);
   host.setAttribute("role", "img");
   host.setAttribute(
     "aria-label",
-    `Lute outline, body ${formatMm(params.body_length)} by ${formatMm(params.body_width)}`,
+    comparison === undefined
+      ? `Lute outline, body ${formatMm(params.body_length)} by ${formatMm(params.body_width)}`
+      : `Lute outline, body ${formatMm(params.body_length)} by ${formatMm(params.body_width)}, compared with ${comparison.name}`,
   );
 
   const defs = svgEl("defs");
@@ -85,6 +109,16 @@ export function renderOutline(
       class: "body-outline",
     }),
   );
+
+  if (comparison !== undefined) {
+    host.append(
+      svgEl("path", {
+        d: pathFrom(comparison.outline),
+        class: "compare-outline",
+        "data-testid": "compare-ghost",
+      }),
+    );
+  }
 
   const neck = svgEl("polygon", {
     points: [
@@ -146,6 +180,26 @@ export function renderOutline(
       class: "split-line",
     }),
   );
+
+  if (options.centrelineSplit === true) {
+    host.append(
+      svgEl("rect", {
+        x: "0",
+        y: "-1.4",
+        width: String(params.body_length),
+        height: "2.8",
+        class: "centreline-split-guide",
+        "data-testid": "centreline-split-guide",
+      }),
+    );
+    const splitLabel = svgEl("text", {
+      x: String(params.body_length * 0.28),
+      y: "-10",
+      class: "split-guide-label",
+    });
+    splitLabel.textContent = "centreline split";
+    host.append(splitLabel);
+  }
 
   const courses = Math.trunc(params.courses);
   for (let i = 0; i < courses; i += 1) {

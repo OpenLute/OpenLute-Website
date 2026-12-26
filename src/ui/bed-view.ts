@@ -1,4 +1,9 @@
-import type { BedSize, PlacedPart, PrintPlateLayout } from "../engine";
+import type {
+  BedSize,
+  CentrelineSplitAnalysis,
+  PlacedPart,
+  PrintPlateLayout,
+} from "../engine";
 import { formatMm } from "./format";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -43,6 +48,7 @@ export function renderBed(
   margin: number,
   layout: PrintPlateLayout,
   plate: number,
+  split?: CentrelineSplitAnalysis,
 ): void {
   host.replaceChildren();
   const pad = 12;
@@ -99,10 +105,18 @@ export function renderBed(
     }),
   );
 
+  const splitNames = new Set<string>(split?.needed === true ? split.affectedParts : []);
   const parts = layout.parts.filter((part) => part.plate === plate);
   for (const part of parts) {
+    const halved = splitNames.has(part.name);
     const group = svgEl("g", {
-      class: part.fits ? "bed-part is-fit" : "bed-part is-overflow",
+      class: [
+        "bed-part",
+        part.fits ? "is-fit" : "is-overflow",
+        halved ? "is-split" : "",
+      ]
+        .filter((token) => token.length > 0)
+        .join(" "),
     });
     group.append(
       svgEl("polygon", {
@@ -110,12 +124,24 @@ export function renderBed(
         fill: PART_COLORS[part.name] ?? "#c4a574",
       }),
     );
+    if (halved) {
+      group.append(
+        svgEl("line", {
+          x1: String(part.x),
+          y1: String(bed[1] - (part.y + part.depth / 2)),
+          x2: String(part.x + part.width),
+          y2: String(bed[1] - (part.y + part.depth / 2)),
+          class: "bed-split-guide",
+          "data-testid": `bed-split-${part.name}`,
+        }),
+      );
+    }
     const label = svgEl("text", {
       x: String(part.x + part.width / 2),
       y: String(bed[1] - (part.y + part.depth / 2)),
       class: "bed-part-label",
     });
-    label.textContent = part.name;
+    label.textContent = halved ? `${part.name} ½` : part.name;
     group.append(label);
     host.append(group);
   }

@@ -79,3 +79,22 @@ export {
   type PrintabilityReport,
 } from "./printability";
 export { generateBuildCommand, quoteShell, type BuildCommandOptions } from "./cli";
+export {
+  COMPARE_METRIC_KEYS,
+  compareConfigurations,
+  type CompareMetric,
+  type CompareMetricKey,
+  type CompareStatus,
+  type CompareUnit,
+  type ComparisonReport,
+} from "./compare";
+export {
+  CENTRELINE_SPLIT_PARTS,
+  LARGE_LUTE_STRING_LENGTH_MM,
+  analyzeCentrelineSplit,
+  minBedWidthUnsplit,
+  type CentrelineSplitAnalysis,
+  type CentrelineSplitPartName,
+  type PartFitSnapshot,
+  type SplitPartAnalysis,
+} from "./split";

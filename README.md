@@ -16,6 +16,9 @@ and the `openlute.build` CLI come from Matt's `openlute-freecad` reconstruction.
 **Unit 2:** interactive preset selector, parameter sliders, live lute outline,
 print-bed previewer, and copyable `openlute.build` command bar.
 
+**Unit 3:** side-by-side preset comparison with a ghost outline overlay, plus
+detailed centreline-split bed warnings and half-part fit guidance.
+
 ## Engine
 
 ```ts
@@ -24,6 +27,8 @@ import {
   validateOverrides,
   computeParams,
   checkPrintability,
+  compareConfigurations,
+  analyzeCentrelineSplit,
   generateBuildCommand,
 } from "./src/engine";
 ```
