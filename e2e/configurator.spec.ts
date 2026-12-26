@@ -189,6 +189,129 @@ test("drags the R7 courses slider off 7 and updates the build", async ({ page })
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
 });
 
+const COMPARE_PRESET_TEST_IDS = [
+  "compare-preset-none",
+  "compare-preset-R7",
+  "compare-preset-R8",
+  "compare-preset-R6-travel",
+  "compare-preset-R7-travel",
+  "compare-preset-R7-slim",
+] as const;
+
+async function expectCompareBarHidden(page: Page): Promise<void> {
+  await expect(page.getByTestId("compare-toggle")).toBeVisible();
+  await expect(page.getByTestId("compare-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(page.getByTestId("compare-contents")).toBeHidden();
+  await expect(page.getByTestId("compare-body")).toBeHidden();
+  for (const testId of COMPARE_PRESET_TEST_IDS) {
+    await expect(page.getByTestId(testId)).toBeHidden();
+  }
+}
+
+async function expandCompareSection(page: Page): Promise<void> {
+  await page.getByTestId("compare-toggle").click();
+  await expect(page.getByTestId("compare-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.getByTestId("compare-contents")).toBeVisible();
+  for (const testId of COMPARE_PRESET_TEST_IDS) {
+    await expect(page.getByTestId(testId)).toBeVisible();
+  }
+}
+
+test("keeps the Compare preset section collapsed until expanded", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto("/");
+  await expect(page.getByTestId("preset-R7")).toBeVisible();
+  await expectCompareBarHidden(page);
+  await expect(page.getByTestId("compare-status-pill")).toBeHidden();
+  await expect(page.getByTestId("compare-clear")).toBeHidden();
+  await expect(page.getByTestId("compare-ghost")).toHaveCount(0);
+
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/compare_section_collapsed_desktop.png",
+    fullPage: true,
+  });
+
+  await page.getByTestId("compare-toggle").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("compare-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.getByTestId("compare-preset-R7")).toBeVisible();
+  await expect(page.getByTestId("compare-preset-none")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByTestId("compare-body")).toBeHidden();
+  await expect(page.getByTestId("compare-ghost")).toHaveCount(0);
+
+  await page.getByTestId("compare-preset-R8").click();
+  await expect(page.getByTestId("compare-ghost")).toBeVisible();
+  await expect(page.getByTestId("compare-table")).toBeVisible();
+  await expect(page.getByTestId("compare-preset-R8")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/compare_section_expanded_r8_desktop.png",
+    fullPage: true,
+  });
+
+  await page.getByTestId("compare-toggle").click();
+  await expectCompareBarHidden(page);
+  await expect(page.getByTestId("compare-status-pill")).toBeVisible();
+  await expect(page.getByTestId("compare-status-pill")).toHaveText("vs R8");
+  await expect(page.getByTestId("compare-clear")).toBeVisible();
+  await expect(page.getByTestId("compare-ghost")).toBeVisible();
+
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/compare_section_collapsed_active_desktop.png",
+    fullPage: true,
+  });
+
+  await page.getByTestId("compare-clear").click();
+  await expectCompareBarHidden(page);
+  await expect(page.getByTestId("compare-status-pill")).toBeHidden();
+  await expect(page.getByTestId("compare-clear")).toBeHidden();
+  await expect(page.getByTestId("compare-ghost")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectCompareBarHidden(page);
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/compare_section_collapsed_mobile.png",
+    fullPage: true,
+  });
+  await expandCompareSection(page);
+  await page.getByTestId("compare-preset-R6-travel").click();
+  await expect(page.getByTestId("compare-ghost")).toBeVisible();
+  await expect(page.getByTestId("compare-table")).toBeVisible();
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/compare_section_expanded_mobile.png",
+    fullPage: true,
+  });
+
+  expect(pageErrors, pageErrors.join("\n")).toEqual([]);
+  expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+});
+
 test("compares R6-travel against the current R7 build", async ({ page }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -202,10 +325,13 @@ test("compares R6-travel against the current R7 build", async ({ page }) => {
   });
 
   await page.goto("/");
-  await expect(page.getByTestId("compare-body")).toBeHidden();
-  await page.getByTestId("compare-toggle").click();
+  await expectCompareBarHidden(page);
+  await expandCompareSection(page);
   await page.getByTestId("compare-preset-R6-travel").click();
-  await expect(page.getByTestId("compare-toggle")).toHaveText("Hide comparison");
+  await expect(page.getByTestId("compare-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   await expect(page.getByTestId("compare-ghost")).toBeVisible();
   await expect(page.getByTestId("compare-table")).toBeVisible();
   await expect(page.getByTestId("compare-current-courses")).toHaveText("7 courses");

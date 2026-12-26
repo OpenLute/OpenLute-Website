@@ -92,6 +92,7 @@ export function mountApp(root: HTMLElement): void {
   let plate = 0;
   let copyTimer: number | undefined;
   let advancedOpen = false;
+  let compareOpen = false;
   let outlineMode: "2d" | "3d" = "2d";
 
   root.replaceChildren();
@@ -124,30 +125,63 @@ export function mountApp(root: HTMLElement): void {
     el("p", { class: "preset-description", id: "preset-description" }),
   ]);
 
+  const compareToggle = el("button", {
+    type: "button",
+    class: "compare-toggle",
+    id: "compare-toggle",
+    "data-testid": "compare-toggle",
+    "aria-expanded": "false",
+    "aria-controls": "compare-contents",
+  });
+  compareToggle.append(
+    el("span", { class: "compare-chevron", "aria-hidden": "true" }),
+    el("span", { class: "compare-toggle-label", text: "Compare preset" }),
+  );
+  const compareStatusPill = el("span", {
+    class: "pill compare-status-pill",
+    id: "compare-status-pill",
+    "data-testid": "compare-status-pill",
+  });
+  compareStatusPill.hidden = true;
+  const compareClear = el("button", {
+    type: "button",
+    class: "ghost-btn compare-clear",
+    id: "compare-clear",
+    "data-testid": "compare-clear",
+    text: "Clear",
+  });
+  compareClear.hidden = true;
+  const compareContents = el("div", {
+    class: "compare-contents",
+    id: "compare-contents",
+    "data-testid": "compare-contents",
+  });
+  compareContents.hidden = true;
+  compareContents.append(
+    el("p", {
+      class: "panel-note",
+      text: "Pick a baseline preset to overlay its outline and read signed deltas against the current build.",
+    }),
+    el("div", { class: "compare-grid", id: "compare-grid" }),
+    el("div", {
+      class: "compare-body",
+      id: "compare-body",
+      "data-testid": "compare-body",
+    }),
+  );
   const comparePanel = el(
     "section",
-    { class: "panel", "data-testid": "compare-panel" },
+    {
+      class: "panel compare-panel is-collapsed",
+      "data-testid": "compare-panel",
+    },
     [
-      el("div", { class: "panel-head" }, [
-        el("h2", { text: "Compare presets" }),
-        el("button", {
-          type: "button",
-          class: "ghost-btn",
-          id: "compare-toggle",
-          "data-testid": "compare-toggle",
-          text: "Show comparison",
-        }),
+      el("div", { class: "compare-summary" }, [
+        compareToggle,
+        compareStatusPill,
+        compareClear,
       ]),
-      el("p", {
-        class: "panel-note",
-        text: "Pick a baseline preset to overlay its outline and read signed deltas against the current build.",
-      }),
-      el("div", { class: "compare-grid", id: "compare-grid" }),
-      el("div", {
-        class: "compare-body",
-        id: "compare-body",
-        "data-testid": "compare-body",
-      }),
+      compareContents,
     ],
   );
 
@@ -386,6 +420,14 @@ export function mountApp(root: HTMLElement): void {
   }
 
   const compareGrid = must<HTMLElement>(root, "#compare-grid");
+  const compareNone = el("button", {
+    type: "button",
+    class: "preset-card compare-card",
+    "data-compare-none": "true",
+    "data-testid": "compare-preset-none",
+  });
+  compareNone.append(el("strong", { text: "None" }));
+  compareGrid.append(compareNone);
   for (const preset of PRESETS) {
     const button = el("button", {
       type: "button",
@@ -742,21 +784,7 @@ export function mountApp(root: HTMLElement): void {
       );
     }
 
-    const compareToggle = must<HTMLButtonElement>(root, "#compare-toggle");
-    compareToggle.textContent = state.compareEnabled
-      ? "Hide comparison"
-      : "Show comparison";
-    compareToggle.setAttribute("aria-pressed", state.compareEnabled ? "true" : "false");
-    for (const button of compareGrid.querySelectorAll<HTMLButtonElement>(
-      ".compare-card",
-    )) {
-      const name = button.dataset.comparePreset;
-      button.classList.toggle("is-active", name === state.comparePreset);
-      button.setAttribute(
-        "aria-pressed",
-        name === state.comparePreset ? "true" : "false",
-      );
-    }
+    renderComparePanel();
     renderCompare(view);
 
     const outlineSvg = must<SVGSVGElement>(root, "#outline-svg");
@@ -842,6 +870,41 @@ export function mountApp(root: HTMLElement): void {
       outDir.value = state.outDir;
     }
     must<HTMLElement>(root, "#cli-command").textContent = view.command;
+  }
+
+  function renderComparePanel(): void {
+    comparePanel.classList.toggle("is-collapsed", !compareOpen);
+    comparePanel.classList.toggle("is-open", compareOpen);
+    compareToggle.setAttribute("aria-expanded", compareOpen ? "true" : "false");
+    compareContents.hidden = !compareOpen;
+    const showCollapsedStatus = !compareOpen && state.compareEnabled;
+    compareStatusPill.hidden = !showCollapsedStatus;
+    compareClear.hidden = !showCollapsedStatus;
+    if (showCollapsedStatus) {
+      compareStatusPill.textContent = `vs ${state.comparePreset}`;
+      compareToggle.setAttribute(
+        "aria-label",
+        `Compare preset, comparing against ${state.comparePreset}`,
+      );
+      compareClear.setAttribute(
+        "aria-label",
+        `Clear comparison against ${state.comparePreset}`,
+      );
+    } else {
+      compareStatusPill.textContent = "";
+      compareToggle.removeAttribute("aria-label");
+      compareClear.removeAttribute("aria-label");
+    }
+    for (const button of compareGrid.querySelectorAll<HTMLButtonElement>(
+      ".compare-card",
+    )) {
+      const isNone = button.dataset.compareNone === "true";
+      const active = isNone
+        ? !state.compareEnabled
+        : state.compareEnabled && button.dataset.comparePreset === state.comparePreset;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    }
   }
 
   function renderParamView(): void {
@@ -1167,14 +1230,25 @@ export function mountApp(root: HTMLElement): void {
     body3d.zoomBy(1 / 1.12);
   });
 
-  must<HTMLButtonElement>(root, "#compare-toggle").addEventListener("click", () => {
-    state = withCompareEnabled(state, !state.compareEnabled);
+  compareToggle.addEventListener("click", () => {
+    compareOpen = !compareOpen;
+    render();
+  });
+
+  compareClear.addEventListener("click", () => {
+    state = withCompareEnabled(state, false);
     render();
   });
 
   compareGrid.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) {
+      return;
+    }
+    const none = target.closest<HTMLButtonElement>("[data-compare-none]");
+    if (none !== null) {
+      state = withCompareEnabled(state, false);
+      render();
       return;
     }
     const button = target.closest<HTMLButtonElement>("[data-compare-preset]");
