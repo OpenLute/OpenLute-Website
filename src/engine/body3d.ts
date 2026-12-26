@@ -6,7 +6,7 @@
  * +X runs tail → body → neck → nut, Y is across the soundboard (symmetric
  * about y = 0), and Z is up. The soundboard deck sits at z = 0, the vaulted
  * ribbed bowl curves down into −Z, the neck back hangs below the deck, and
- * the Renaissance pegbox bends ~80° from the nut toward −Z.
+ * the Renaissance pegbox bends 90° from the nut straight down −Z.
  */
 import { sampleOutlineSide, type OutlinePoint } from "./outline";
 import { bridgeHoles, nutStrings, pegHoles } from "./params";
@@ -87,11 +87,12 @@ const DEFAULT_STATION_COUNT = 36;
 const DEFAULT_ROSE_SEGMENTS = 48;
 const NECK_STATIONS = 10;
 const NECK_ARC = 8;
-const PEGBOX_STATIONS = 12;
-const PEGBOX_BEND_RAD = (80 * Math.PI) / 180;
+const PEGBOX_STATIONS = 16;
+const PEGBOX_BEND_RAD = Math.PI / 2;
 const STRING_LIFT_MM = 1.15;
 const DETAIL_LIFT_MM = 0.45;
 const FRET_COUNT = 8;
+const BOWL_TIP_STATIONS = 10;
 
 /** Bowl vault depth: half the soundboard width, matching the R7-slim note. */
 export function bowlDepthMm(params: LuteParams): number {
@@ -107,7 +108,7 @@ export function luteRibCount(params: LuteParams): number {
   return 2 * courses - 3;
 }
 
-/** Downward pegbox bend from the neck axis, in radians (~80° toward −Z). */
+/** Downward pegbox bend from the neck axis, in radians (90° toward −Z). */
 export function pegboxBendRad(): number {
   return PEGBOX_BEND_RAD;
 }
@@ -150,6 +151,11 @@ function normalize(v: Point3D): Point3D {
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
+}
+
+function smoothstep(t: number): number {
+  const u = Math.min(Math.max(t, 0), 1);
+  return u * u * (3 - 2 * u);
 }
 
 function faceNormal(vertices: readonly Point3D[]): Point3D {
@@ -367,8 +373,11 @@ function neckHalfAt(params: LuteParams, x: number): number {
 }
 
 function neckHeightAt(params: LuteParams, x: number): number {
-  const span = params.nut_front_x - params.neck_heel_x;
-  const t = span === 0 ? 0 : (x - params.neck_heel_x) / span;
+  if (x <= params.body_length) {
+    return params.neck_height_heel;
+  }
+  const span = params.nut_front_x - params.body_length;
+  const t = span === 0 ? 0 : (x - params.body_length) / span;
   return lerp(
     params.neck_height_heel,
     params.neck_height_end,
@@ -393,6 +402,28 @@ function pegboxFrame(): { length: Point3D; width: Point3D; depth: Point3D } {
     width: point(0, 1, 0),
     depth: point(Math.sin(bend), 0, Math.cos(bend)),
   };
+}
+
+function bowlJointHalf(params: LuteParams): number {
+  return neckHalfAt(params, params.body_length);
+}
+
+function bowlStationDepth(
+  params: LuteParams,
+  x: number,
+  half: number,
+  widest: number,
+  maxDepth: number,
+): number {
+  const vault = maxDepth * (half / Math.max(widest, 1e-9));
+  const jointDepth = params.neck_height_heel;
+  const blendStart = params.bowl_block_x;
+  if (x <= blendStart) {
+    return vault;
+  }
+  const span = Math.max(params.body_length - blendStart, 1e-9);
+  const w = smoothstep((x - blendStart) / span);
+  return lerp(vault, jointDepth, w);
 }
 
 function pegboxPoint(
@@ -583,13 +614,39 @@ export function buildLuteBodyMesh(
           const x = x0 + ((x1 - x0) * i) / (stationCount - 1);
           return { x, y: halfWidthAt(side, x) };
         });
+  const jointHalf = bowlJointHalf(params);
+  const jointDepth = params.neck_height_heel;
   for (const sample of stationSource) {
-    const half = Math.max(sample.y, 0);
+    const x = sample.x;
+    let half = Math.max(sample.y, 0);
+    if (x > params.bowl_block_x) {
+      const span = Math.max(params.body_length - params.bowl_block_x, 1e-9);
+      const w = smoothstep((x - params.bowl_block_x) / span);
+      half = lerp(half, jointHalf, w);
+    }
     stations.push({
-      x: sample.x,
+      x,
       half,
-      depth: depth * (half / widest),
+      depth: bowlStationDepth(params, x, half, widest, depth),
     });
+  }
+  const lastBody = stations[stations.length - 1];
+  if (lastBody !== undefined) {
+    lastBody.x = params.body_length;
+    lastBody.half = jointHalf;
+    lastBody.depth = jointDepth;
+  }
+  const tipRun = Math.max(params.bowl_tip_run, 0);
+  if (tipRun > 1e-9) {
+    for (let i = 1; i <= BOWL_TIP_STATIONS; i += 1) {
+      const t = i / BOWL_TIP_STATIONS;
+      const x = params.body_length + t * tipRun;
+      stations.push({
+        x,
+        half: neckHalfAt(params, x),
+        depth: neckHeightAt(params, x),
+      });
+    }
   }
 
   const keel = Math.PI / 2;
@@ -664,6 +721,14 @@ export function buildLuteBodyMesh(
   const neckXs: number[] = [];
   for (let i = 0; i < NECK_STATIONS; i += 1) {
     neckXs.push(lerp(params.neck_heel_x, params.nut_front_x, i / (NECK_STATIONS - 1)));
+  }
+  if (
+    params.body_length > params.neck_heel_x + 1e-9 &&
+    params.body_length < params.nut_front_x - 1e-9 &&
+    !neckXs.some((x) => Math.abs(x - params.body_length) < 1e-9)
+  ) {
+    neckXs.push(params.body_length);
+    neckXs.sort((a, b) => a - b);
   }
   const neckRings: Point3D[][] = [];
   const neckInteriors: Point3D[] = [];
@@ -810,45 +875,58 @@ export function buildLuteBodyMesh(
   details.push(edgeLoop(keelLine, "neck"));
 
   const frame = pegboxFrame();
-  const pegboxOrigin = point(params.nut_front_x, 0, 0);
+  const pegboxOrigin = point(params.pegbox_back_x, 0, -params.tongue_top_z);
   const wall = Math.max(params.pegbox_wall, 1.2);
-  const trough = Math.max(params.pegbox_depth - wall, wall);
+  const plate = Math.min(
+    Math.max(params.pegbox_depth * params.pegbox_plate_ratio, wall),
+    params.pegbox_depth,
+  );
+  const troughThrough = Math.max(params.pegbox_depth - plate, wall);
+  const blockEnd = Math.min(params.pegbox_block_height, params.pegbox_length);
+  const capStart = Math.max(params.pegbox_length - params.pegbox_cap_height, blockEnd);
   const pegboxOuter: Point3D[][] = [];
   const pegboxInner: Point3D[][] = [];
   const pegboxInteriors: Point3D[] = [];
+  const pegboxAlong: number[] = [];
   for (let i = 0; i < PEGBOX_STATIONS; i += 1) {
     const along = (params.pegbox_length * i) / (PEGBOX_STATIONS - 1);
     const half = pegboxHalfAt(params, along);
     const innerHalf = Math.max(half - wall, half * 0.55);
+    pegboxAlong.push(along);
     pegboxOuter.push([
       pegboxPoint(pegboxOrigin, frame, along, half, 0),
-      pegboxPoint(pegboxOrigin, frame, along, half, -params.pegbox_depth),
-      pegboxPoint(pegboxOrigin, frame, along, -half, -params.pegbox_depth),
+      pegboxPoint(pegboxOrigin, frame, along, half, params.pegbox_depth),
+      pegboxPoint(pegboxOrigin, frame, along, -half, params.pegbox_depth),
       pegboxPoint(pegboxOrigin, frame, along, -half, 0),
     ]);
     pegboxInner.push([
-      pegboxPoint(pegboxOrigin, frame, along, innerHalf, -wall * 0.35),
-      pegboxPoint(pegboxOrigin, frame, along, innerHalf, -trough),
-      pegboxPoint(pegboxOrigin, frame, along, -innerHalf, -trough),
-      pegboxPoint(pegboxOrigin, frame, along, -innerHalf, -wall * 0.35),
+      pegboxPoint(pegboxOrigin, frame, along, innerHalf, 0),
+      pegboxPoint(pegboxOrigin, frame, along, innerHalf, troughThrough),
+      pegboxPoint(pegboxOrigin, frame, along, -innerHalf, troughThrough),
+      pegboxPoint(pegboxOrigin, frame, along, -innerHalf, 0),
     ]);
     pegboxInteriors.push(
-      pegboxPoint(pegboxOrigin, frame, along, 0, -params.pegbox_depth * 0.5),
+      pegboxPoint(pegboxOrigin, frame, along, 0, params.pegbox_depth * 0.5),
     );
   }
 
+  const pegThrough = params.pegbox_depth * 0.5;
   for (let s = 0; s < PEGBOX_STATIONS - 1; s += 1) {
     const outerA = pegboxOuter[s];
     const outerB = pegboxOuter[s + 1];
     const innerA = pegboxInner[s];
     const innerB = pegboxInner[s + 1];
     const interior = pegboxInteriors[s];
+    const alongA = pegboxAlong[s];
+    const alongB = pegboxAlong[s + 1];
     if (
       outerA === undefined ||
       outerB === undefined ||
       innerA === undefined ||
       innerB === undefined ||
-      interior === undefined
+      interior === undefined ||
+      alongA === undefined ||
+      alongB === undefined
     ) {
       continue;
     }
@@ -891,35 +969,34 @@ export function buildLuteBodyMesh(
     addFace(faces, [o0a, o0b, o1b, o1a], "pegbox", undefined, interior);
     addFace(faces, [o3a, o2a, o2b, o3b], "pegbox", undefined, interior);
     addFace(faces, [o1a, o1b, o2b, o2a], "pegbox", undefined, interior);
-    addFace(faces, [i0a, i1a, i1b, i0b], "pegbox", undefined, interior);
-    addFace(faces, [i3a, i3b, i2b, i2a], "pegbox", undefined, interior);
-    addFace(faces, [i1a, i2a, i2b, i1b], "pegbox", undefined, interior);
-    addFace(faces, [o0a, i0a, i0b, o0b], "pegbox", undefined, interior);
-    addFace(faces, [o3a, o3b, i3b, i3a], "pegbox", undefined, interior);
+    const hollow = alongA >= blockEnd - 1e-9 && alongB <= capStart + 1e-9;
+    if (hollow) {
+      addFace(faces, [i0a, i1a, i1b, i0b], "pegbox", undefined, interior);
+      addFace(faces, [i3a, i3b, i2b, i2a], "pegbox", undefined, interior);
+      addFace(faces, [i1a, i2a, i2b, i1b], "pegbox", undefined, interior);
+      addFace(faces, [o0a, i0a, i0b, o0b], "pegbox", undefined, interior);
+      addFace(faces, [o3a, o3b, i3b, i3a], "pegbox", undefined, interior);
+    } else {
+      addFace(faces, [o0a, o3a, o3b, o0b], "pegbox", undefined, interior);
+    }
   }
 
   const tipOuter = pegboxOuter[pegboxOuter.length - 1];
-  const tipInner = pegboxInner[pegboxInner.length - 1];
   const rootOuter = pegboxOuter[0];
-  if (tipOuter !== undefined && tipInner !== undefined) {
-    const tipInterior = pegboxPoint(
-      pegboxOrigin,
-      frame,
-      params.pegbox_length - 4,
-      0,
-      -params.pegbox_depth * 0.5,
+  if (tipOuter !== undefined) {
+    addFace(
+      faces,
+      tipOuter,
+      "pegbox",
+      undefined,
+      pegboxPoint(
+        pegboxOrigin,
+        frame,
+        params.pegbox_length - 4,
+        0,
+        params.pegbox_depth * 0.5,
+      ),
     );
-    for (let i = 0; i < 4; i += 1) {
-      const a = tipOuter[i];
-      const b = tipOuter[(i + 1) % 4];
-      const c = tipInner[(i + 1) % 4];
-      const d = tipInner[i];
-      if (a === undefined || b === undefined || c === undefined || d === undefined) {
-        continue;
-      }
-      addFace(faces, [a, b, c, d], "pegbox", undefined, tipInterior);
-    }
-    addFace(faces, tipInner, "pegbox", undefined, tipInterior);
   }
   if (rootOuter !== undefined) {
     addFace(
@@ -927,31 +1004,33 @@ export function buildLuteBodyMesh(
       rootOuter,
       "pegbox",
       undefined,
-      pegboxPoint(pegboxOrigin, frame, 4, 0, -params.pegbox_depth * 0.5),
+      pegboxPoint(pegboxOrigin, frame, 4, 0, params.pegbox_depth * 0.5),
     );
   }
 
   const leftCheek: Point3D[] = [];
   const rightCheek: Point3D[] = [];
-  const backKeel: Point3D[] = [];
+  const frontKeel: Point3D[] = [];
   const troughLipL: Point3D[] = [];
   const troughLipR: Point3D[] = [];
   for (let i = 0; i < PEGBOX_STATIONS; i += 1) {
     const along = (params.pegbox_length * i) / (PEGBOX_STATIONS - 1);
     const half = pegboxHalfAt(params, along);
-    leftCheek.push(pegboxPoint(pegboxOrigin, frame, along, half, 0));
-    rightCheek.push(pegboxPoint(pegboxOrigin, frame, along, -half, 0));
-    backKeel.push(pegboxPoint(pegboxOrigin, frame, along, 0, -params.pegbox_depth));
+    leftCheek.push(pegboxPoint(pegboxOrigin, frame, along, half, params.pegbox_depth));
+    rightCheek.push(
+      pegboxPoint(pegboxOrigin, frame, along, -half, params.pegbox_depth),
+    );
+    frontKeel.push(pegboxPoint(pegboxOrigin, frame, along, 0, params.pegbox_depth));
     troughLipL.push(
-      pegboxPoint(pegboxOrigin, frame, along, Math.max(half - wall, 0), -wall * 0.35),
+      pegboxPoint(pegboxOrigin, frame, along, Math.max(half - wall, 0), 0),
     );
     troughLipR.push(
-      pegboxPoint(pegboxOrigin, frame, along, -Math.max(half - wall, 0), -wall * 0.35),
+      pegboxPoint(pegboxOrigin, frame, along, -Math.max(half - wall, 0), 0),
     );
   }
   details.push(edgeLoop(leftCheek, "pegbox"));
   details.push(edgeLoop(rightCheek, "pegbox"));
-  details.push(edgeLoop(backKeel, "pegbox"));
+  details.push(edgeLoop(frontKeel, "pegbox"));
   details.push(edgeLoop(troughLipL, "pegbox"));
   details.push(edgeLoop(troughLipR, "pegbox"));
   if (tipOuter !== undefined) {
@@ -965,26 +1044,20 @@ export function buildLuteBodyMesh(
     const along = hole.z - params.tongue_top_z;
     const half = pegboxHalfAt(params, along);
     const side = hole.y >= 0 ? 1 : -1;
-    const root = pegboxPoint(
-      pegboxOrigin,
-      frame,
-      along,
-      side * half,
-      -params.pegbox_depth * 0.45,
-    );
+    const root = pegboxPoint(pegboxOrigin, frame, along, side * half, pegThrough);
     const tip = pegboxPoint(
       pegboxOrigin,
       frame,
       along,
       side * (half + 7.5),
-      -params.pegbox_depth * 0.45,
+      pegThrough,
     );
     const knob = pegboxPoint(
       pegboxOrigin,
       frame,
       along,
       side * (half + 10.5),
-      -params.pegbox_depth * 0.45,
+      pegThrough,
     );
     details.push(edgeLoop([root, tip], "peg"));
     details.push(
@@ -995,7 +1068,7 @@ export function buildLuteBodyMesh(
             frame,
             along - 1.6,
             side * (half + 10.5),
-            -params.pegbox_depth * 0.45,
+            pegThrough,
           ),
           knob,
           pegboxPoint(
@@ -1003,7 +1076,7 @@ export function buildLuteBodyMesh(
             frame,
             along + 1.6,
             side * (half + 10.5),
-            -params.pegbox_depth * 0.45,
+            pegThrough,
           ),
         ],
         "peg",
@@ -1019,28 +1092,28 @@ export function buildLuteBodyMesh(
         frame,
         along + pinR * Math.cos(a0),
         side * half,
-        -params.pegbox_depth * 0.45 + pinR * Math.sin(a0),
+        pegThrough + pinR * Math.sin(a0),
       );
       const r1 = pegboxPoint(
         pegboxOrigin,
         frame,
         along + pinR * Math.cos(a1),
         side * half,
-        -params.pegbox_depth * 0.45 + pinR * Math.sin(a1),
+        pegThrough + pinR * Math.sin(a1),
       );
       const t0 = pegboxPoint(
         pegboxOrigin,
         frame,
         along + pinR * Math.cos(a0),
         side * (half + 7.5),
-        -params.pegbox_depth * 0.45 + pinR * Math.sin(a0),
+        pegThrough + pinR * Math.sin(a0),
       );
       const t1 = pegboxPoint(
         pegboxOrigin,
         frame,
         along + pinR * Math.cos(a1),
         side * (half + 7.5),
-        -params.pegbox_depth * 0.45 + pinR * Math.sin(a1),
+        pegThrough + pinR * Math.sin(a1),
       );
       pinFaces.push([r0, t0, t1, r1]);
     }
@@ -1049,7 +1122,7 @@ export function buildLuteBodyMesh(
       frame,
       along,
       side * (half + 3.5),
-      -params.pegbox_depth * 0.45,
+      pegThrough,
     );
     for (const pinFace of pinFaces) {
       addFace(faces, pinFace, "peg", undefined, pinInterior);
@@ -1130,8 +1203,8 @@ export function buildLuteBodyMesh(
   if (evaluation.centrelineSplit === true) {
     const splitVerts: Point3D[] = [
       point(0, 0, 0.6),
-      point(params.body_length, 0, 0.6),
-      point(params.body_length, 0, -depth),
+      point(params.body_length + Math.max(params.bowl_tip_run, 0), 0, 0.6),
+      point(params.body_length + Math.max(params.bowl_tip_run, 0), 0, -depth),
       point(0, 0, -depth),
     ];
     addFace(splitPlane, splitVerts, "split");

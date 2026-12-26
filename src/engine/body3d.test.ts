@@ -80,8 +80,14 @@ describe("lute body 3D mesh", () => {
     (name) => {
       const { params, mesh } = meshFor(name);
       expect(mesh.bodyBounds.min.x).toBeCloseTo(0, 5);
-      expect(mesh.bodyBounds.max.x).toBeCloseTo(params.body_length, 5);
-      expect(mesh.bodyBounds.size.x).toBeCloseTo(params.body_length, 5);
+      expect(mesh.bodyBounds.max.x).toBeCloseTo(
+        params.body_length + params.bowl_tip_run,
+        5,
+      );
+      expect(mesh.bodyBounds.size.x).toBeCloseTo(
+        params.body_length + params.bowl_tip_run,
+        5,
+      );
       expect(mesh.bodyBounds.size.y).toBeCloseTo(params.body_width, 0);
       expect(mesh.bodyBounds.size.z).toBeCloseTo(bowlDepthMm(params), 5);
       expect(mesh.bowlDepthMm).toBeCloseTo(params.body_width / 2, 10);
@@ -196,8 +202,9 @@ describe("lute body 3D mesh", () => {
     expect(mesh.details.some((line) => line.part === "string")).toBe(true);
   });
 
-  it("bends a full-length pegbox ~80° down from the nut toward −Z", () => {
+  it("bends a full-length pegbox 90° straight down from the nut toward −Z", () => {
     const { params, mesh } = meshFor("R7");
+    expect(pegboxBendRad()).toBeCloseTo(Math.PI / 2, 12);
     expect(mesh.faces.some((face) => face.part === "pegbox")).toBe(true);
     expect(mesh.faces.some((face) => face.part === "peg")).toBe(true);
     const cheek = mesh.details.find((line) => line.part === "pegbox");
@@ -209,19 +216,85 @@ describe("lute body 3D mesh", () => {
     if (root === undefined || tip === undefined) {
       return;
     }
-    expect(root.x).toBeCloseTo(params.nut_front_x, 5);
-    expect(root.z).toBeCloseTo(0, 5);
+    expect(root.x).toBeCloseTo(params.pegbox_front_x, 5);
+    expect(root.z).toBeCloseTo(-params.tongue_top_z, 5);
     const dirX = tip.x - root.x;
     const dirZ = tip.z - root.z;
     const along = Math.hypot(dirX, dirZ);
     expect(along).toBeCloseTo(params.pegbox_length, 4);
-    expect(tip.z).toBeLessThan(-params.pegbox_length * 0.9);
+    expect(tip.x).toBeCloseTo(root.x, 6);
+    expect(tip.z).toBeCloseTo(-params.tongue_top_z - params.pegbox_length, 4);
     const angleFromNeck = Math.atan2(-dirZ, dirX);
-    expect(angleFromNeck).toBeCloseTo(pegboxBendRad(), 5);
+    expect(angleFromNeck).toBeCloseTo(Math.PI / 2, 6);
+    expect(angleFromNeck).toBeCloseTo(pegboxBendRad(), 6);
+    const pegboxVerts = mesh.faces
+      .filter((face) => face.part === "pegbox")
+      .flatMap((face) => face.vertices);
+    expect(Math.min(...pegboxVerts.map((vertex) => vertex.x))).toBeCloseTo(
+      params.pegbox_back_x,
+      5,
+    );
+    expect(Math.max(...pegboxVerts.map((vertex) => vertex.x))).toBeCloseTo(
+      params.pegbox_front_x,
+      5,
+    );
+    for (const point of cheek?.points ?? []) {
+      expect(point.x).toBeCloseTo(params.pegbox_front_x, 6);
+    }
     expect(mesh.bounds.min.z).toBeLessThan(-params.pegbox_length * 0.85);
     expect(mesh.details.some((line) => line.part === "peg")).toBe(true);
     expect(mesh.faces.some((face) => face.part === "rose")).toBe(true);
     expect(mesh.faces.some((face) => face.part === "bridge")).toBe(true);
+  });
+
+  it.each(PRESET_NAMES)("%s bowl meets the neck flush at the body joint", (name) => {
+    const { params, mesh } = meshFor(name);
+    const jointBowl = mesh.faces
+      .filter((face) => face.part === "bowl")
+      .flatMap((face) => face.vertices)
+      .filter((vertex) => Math.abs(vertex.x - params.body_length) < 1e-6);
+    expect(jointBowl.length).toBeGreaterThan(4);
+    expect(Math.min(...jointBowl.map((vertex) => vertex.z))).toBeCloseTo(
+      -params.neck_height_heel,
+      5,
+    );
+    const bowlHalf = Math.max(...jointBowl.map((vertex) => Math.abs(vertex.y)));
+    const jointNeck = mesh.faces
+      .filter((face) => face.part === "neck")
+      .flatMap((face) => face.vertices)
+      .filter((vertex) => Math.abs(vertex.x - params.body_length) < 1e-6);
+    expect(jointNeck.length).toBeGreaterThan(4);
+    const neckHalf = Math.max(...jointNeck.map((vertex) => Math.abs(vertex.y)));
+    expect(bowlHalf).toBeCloseTo(neckHalf, 5);
+    expect(Math.min(...jointNeck.map((vertex) => vertex.z))).toBeCloseTo(
+      -params.neck_height_heel,
+      5,
+    );
+    const tipBowl = mesh.faces
+      .filter((face) => face.part === "bowl")
+      .flatMap((face) => face.vertices)
+      .filter(
+        (vertex) =>
+          Math.abs(vertex.x - (params.body_length + params.bowl_tip_run)) < 1e-6,
+      );
+    expect(tipBowl.length).toBeGreaterThan(0);
+    const tipX = params.body_length + params.bowl_tip_run;
+    const tipT =
+      (tipX - params.body_length) / (params.nut_front_x - params.body_length);
+    const tipNeckHeight =
+      params.neck_height_heel +
+      (params.neck_height_end - params.neck_height_heel) * tipT;
+    expect(Math.min(...tipBowl.map((vertex) => vertex.z))).toBeCloseTo(
+      -tipNeckHeight,
+      4,
+    );
+    const tipBowlHalf = Math.max(...tipBowl.map((vertex) => Math.abs(vertex.y)));
+    const tipNeckHalf =
+      params.neck_half_heel +
+      ((params.neck_half_end - params.neck_half_heel) * (tipX - params.neck_heel_x)) /
+        (params.neck_end_x - params.neck_heel_x);
+    expect(tipBowlHalf).toBeCloseTo(tipNeckHalf, 4);
+    expect(params.bowl_tip_r).toBeCloseTo(params.soundboard_half * 0.198354, 8);
   });
 
   it.each(PRESET_NAMES)("%s pegbox length follows courses", (name) => {
@@ -230,7 +303,7 @@ describe("lute body 3D mesh", () => {
       .filter((face) => face.part === "pegbox")
       .flatMap((face) => face.vertices);
     const tipZ = Math.min(...pegboxVerts.map((vertex) => vertex.z));
-    expect(-tipZ).toBeGreaterThan(params.pegbox_length * 0.9);
+    expect(-tipZ).toBeGreaterThan(params.tongue_top_z + params.pegbox_length * 0.9);
     expect(mesh.details.filter((line) => line.part === "peg").length).toBe(
       (2 * Math.trunc(params.courses) - 1) * 2,
     );
@@ -279,6 +352,9 @@ describe("lute body 3D mesh", () => {
     const params = computeParams();
     const mesh = buildLuteBodyMesh({ params });
     expect(mesh.outline.points.length).toBeGreaterThan(10);
-    expect(mesh.bodyBounds.size.x).toBeCloseTo(params.body_length, 5);
+    expect(mesh.bodyBounds.size.x).toBeCloseTo(
+      params.body_length + params.bowl_tip_run,
+      5,
+    );
   });
 });
