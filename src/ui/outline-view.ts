@@ -213,6 +213,7 @@ export function renderOutline(
         x2: String(params.string_bridge_x),
         y2: String(-bridgeY),
         class: "string-line",
+        "data-testid": "string-line",
       }),
     );
   }

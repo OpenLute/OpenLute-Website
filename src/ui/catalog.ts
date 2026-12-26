@@ -3,6 +3,8 @@
  * does not reimplement formulas or validation.
  */
 import {
+  COURSES_MAX,
+  COURSES_MIN,
   PARAM_ROWS,
   TESTED_RANGES,
   editableNames,
@@ -160,7 +162,7 @@ function stepFor(
 
 function fallbackRange(alias: string, reference: number): TestedRange {
   if (alias === "courses") {
-    return { low: 6, high: 8 };
+    return { low: COURSES_MIN, high: COURSES_MAX };
   }
   if (alias === "rose_diameter") {
     return { low: 40, high: 120 };
@@ -178,7 +180,10 @@ export function controlSpec(alias: string): ParamControlSpec {
     throw new Error(`${alias} is not user-editable`);
   }
   const unit = unitFor(alias);
-  const range = TESTED_RANGES[alias];
+  const range =
+    alias === "courses"
+      ? { low: COURSES_MIN, high: COURSES_MAX }
+      : TESTED_RANGES[alias];
   const reference = typeof row.value === "number" ? row.value : 0;
   const slider = range ?? fallbackRange(alias, reference);
   const step = stepFor(alias, unit, range);

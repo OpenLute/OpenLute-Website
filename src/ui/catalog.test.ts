@@ -21,8 +21,11 @@ describe("parameter catalog", () => {
     );
     const courses = controlSpec("courses");
     expect(courses.integer).toBe(true);
+    expect(courses.step).toBe(1);
+    expect(courses.range).toEqual({ low: 6, high: 8 });
     expect(courses.sliderMin).toBe(6);
     expect(courses.sliderMax).toBe(8);
+    expect(courses.sliderMin).toBeLessThan(courses.sliderMax);
   });
 
   it("builds a control spec for every editable name", () => {

@@ -3,7 +3,14 @@
  * `openlute.presets.validate`, with structured issues and limit failure reasons.
  */
 import { TESTED_RANGES, outOfRangeReason, type TestedRange } from "./limits";
-import { GEOMETRY_CHECKS, ParamError, computeParams } from "./params";
+import {
+  COURSES_MAX,
+  COURSES_MIN,
+  GEOMETRY_CHECKS,
+  ParamError,
+  computeParams,
+  isCoursesCount,
+} from "./params";
 import { PARAM_KIND } from "./rows";
 
 export type ValidationCode =
@@ -79,11 +86,11 @@ export function validateOverrides(
 
   if ("courses" in overrides && isFiniteNumber(overrides.courses)) {
     const courses = overrides.courses;
-    if (courses !== Math.trunc(courses) || courses < 6 || courses > 8) {
+    if (!isCoursesCount(courses)) {
       issues.push({
         code: "courses_bounds",
         alias: "courses",
-        message: "courses: must be a whole number from 6 to 8",
+        message: `courses: must be a whole number from ${COURSES_MIN} to ${COURSES_MAX}`,
       });
     }
   }

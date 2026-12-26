@@ -26,6 +26,12 @@ describe("validateOverrides", () => {
     expect(issues).toHaveLength(2);
   });
 
+  it("accepts courses 6, 7, and 8", () => {
+    expect(validateOverrides({ courses: 6 })).toEqual([]);
+    expect(validateOverrides({ courses: 7 })).toEqual([]);
+    expect(validateOverrides({ courses: 8 })).toEqual([]);
+  });
+
   it("rejects courses outside 6..8 or non-integers", () => {
     expect(validateOverrides({ courses: 5 })[0]?.code).toBe("courses_bounds");
     expect(validateOverrides({ courses: 9 })[0]?.code).toBe("courses_bounds");

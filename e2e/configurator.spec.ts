@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -85,6 +85,105 @@ test("configurator renders, switches presets, and updates live", async ({ page }
     mkdirSync(dirname(ARTIFACT), { recursive: true });
     await page.screenshot({ path: ARTIFACT, fullPage: true });
   }
+
+  expect(pageErrors, pageErrors.join("\n")).toEqual([]);
+  expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+});
+
+async function dragCoursesSlider(page: Page, target: 6 | 7 | 8): Promise<void> {
+  const slider = page.getByTestId("slider-courses");
+  await slider.scrollIntoViewIfNeeded();
+  const box = await slider.boundingBox();
+  if (box === null) {
+    throw new Error("courses slider has no bounding box");
+  }
+  const min = Number(await slider.getAttribute("min"));
+  const max = Number(await slider.getAttribute("max"));
+  const current = Number(await slider.inputValue());
+  const y = box.y + box.height / 2;
+  const pad = 10;
+  const xFor = (value: number): number =>
+    box.x + pad + ((value - min) / (max - min)) * (box.width - pad * 2);
+  await page.mouse.move(xFor(current), y);
+  await page.mouse.down();
+  await page.mouse.move(xFor(target), y, { steps: 16 });
+  await page.mouse.up();
+}
+
+test("drags the R7 courses slider off 7 and updates the build", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto("/");
+  const slider = page.getByTestId("slider-courses");
+  await expect(slider).toHaveAttribute("min", "6");
+  await expect(slider).toHaveAttribute("max", "8");
+  await expect(slider).toHaveAttribute("step", "1");
+  await expect(slider).toHaveValue("7");
+  await expect(page.getByTestId("num-courses")).toHaveValue("7");
+  await expect(page.locator("#cur-courses")).toHaveText("7 courses");
+  await expect(page.getByTestId("courses-ticks")).toHaveText("678");
+  await expect(page.getByTestId("metric-pegbox_length")).toHaveText("185 mm");
+  await expect(page.locator("#outline-svg .string-line")).toHaveCount(7);
+
+  const row = page.getByTestId("param-courses");
+  const rowBoxBefore = await row.boundingBox();
+  const sliderBoxBefore = await slider.boundingBox();
+  await dragCoursesSlider(page, 6);
+  await expect(slider).toHaveValue("6");
+  await expect(page.getByTestId("num-courses")).toHaveValue("6");
+  await expect(page.locator("#cur-courses")).toHaveText("6 courses");
+  await expect(page.getByTestId("cli-command")).toHaveText(
+    "python3 -m openlute.build --preset R7 --set courses=6 --out out",
+  );
+  await expect(page.getByTestId("metric-pegbox_length")).toHaveText("161.69 mm");
+  await expect(page.getByTestId("metric-string_spread_nut")).toHaveText("45.6 mm");
+  await expect(page.locator("#outline-svg .string-line")).toHaveCount(6);
+  const rowBoxAfter = await row.boundingBox();
+  const sliderBoxAfter = await slider.boundingBox();
+  expect(rowBoxBefore).not.toBeNull();
+  expect(rowBoxAfter).not.toBeNull();
+  expect(sliderBoxBefore).not.toBeNull();
+  expect(sliderBoxAfter).not.toBeNull();
+  const offsetBefore = (sliderBoxBefore?.y ?? 0) - (rowBoxBefore?.y ?? 0);
+  const offsetAfter = (sliderBoxAfter?.y ?? 0) - (rowBoxAfter?.y ?? 0);
+  expect(Math.abs(offsetAfter - offsetBefore)).toBeLessThan(2);
+
+  await dragCoursesSlider(page, 8);
+  await expect(slider).toHaveValue("8");
+  await expect(page.locator("#cur-courses")).toHaveText("8 courses");
+  await expect(page.getByTestId("cli-command")).toContainText("--set courses=8");
+  await expect(page.getByTestId("metric-pegbox_length")).toHaveText("208.31 mm");
+  await expect(page.getByTestId("metric-string_spread_nut")).toHaveText("63.84 mm");
+  await expect(page.locator("#outline-svg .string-line")).toHaveCount(8);
+
+  await page.getByTestId("preset-R7-travel").click();
+  await expect(page.getByTestId("num-courses")).toHaveValue("7");
+  await dragCoursesSlider(page, 6);
+  await expect(slider).toHaveValue("6");
+  await expect(page.getByTestId("cli-command")).toContainText("--preset R7-travel");
+  await expect(page.getByTestId("cli-command")).toContainText("--set courses=6");
+
+  await page.getByTestId("preset-R8").click();
+  await expect(slider).toHaveValue("8");
+  await dragCoursesSlider(page, 7);
+  await expect(slider).toHaveValue("7");
+  await expect(page.getByTestId("cli-command")).toContainText("--set courses=7");
+  await expect(page.locator("#outline-svg .string-line")).toHaveCount(7);
+
+  await page.getByTestId("preset-R6-travel").click();
+  await expect(slider).toHaveValue("6");
+  await dragCoursesSlider(page, 8);
+  await expect(slider).toHaveValue("8");
+  await expect(page.getByTestId("cli-command")).toContainText("--set courses=8");
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);

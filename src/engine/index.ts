@@ -10,6 +10,9 @@ export {
 export {
   ParamError,
   REFERENCE_PARAMS,
+  COURSES_MIN,
+  COURSES_MAX,
+  isCoursesCount,
   computeParams,
   paramNames,
   editableNames,

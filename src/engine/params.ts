@@ -72,6 +72,14 @@ export function computeParams(overrides: ParamOverrides = {}): LuteParams {
 /** OL-R1 reference values with no overrides. */
 export const REFERENCE_PARAMS: LuteParams = computeParams();
 
+/** Inclusive whole-number bounds for `courses`. Not a `param-limits.json` sweep. */
+export const COURSES_MIN = 6;
+export const COURSES_MAX = 8;
+
+export function isCoursesCount(value: number): boolean {
+  return Number.isInteger(value) && value >= COURSES_MIN && value <= COURSES_MAX;
+}
+
 export function paramNames(): string[] {
   return PARAM_ROWS.filter((row) => row.kind === "param").map((row) => row.alias);
 }

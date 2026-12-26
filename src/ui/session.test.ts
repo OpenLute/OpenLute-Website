@@ -48,6 +48,45 @@ describe("configurator session", () => {
     expect(wide.command).toContain("--set body_width=200");
   });
 
+  it("lets R7 courses move across the valid 6 to 8 range", () => {
+    const six = evaluateSession(withOverride(defaultSession(), "courses", 6, 7));
+    expect(six.params?.courses).toBe(6);
+    expect(six.params?.pegbox_length).toBeCloseTo(161.69, 2);
+    expect(six.params?.string_spread_nut).toBeCloseTo(45.6, 2);
+    expect(six.command).toBe(
+      "python3 -m openlute.build --preset R7 --set courses=6 --out out",
+    );
+    expect(six.issues).toEqual([]);
+    expect(six.outline.length).toBeGreaterThan(10);
+
+    const eight = evaluateSession(withOverride(defaultSession(), "courses", 8, 7));
+    expect(eight.params?.courses).toBe(8);
+    expect(eight.params?.pegbox_length).toBeCloseTo(208.31, 2);
+    expect(eight.command).toContain("--set courses=8");
+    expect(eight.issues).toEqual([]);
+  });
+
+  it("lets other presets change courses without snapping back", () => {
+    const r8 = evaluateSession(
+      withOverride(withPreset(defaultSession(), "R8"), "courses", 6, 8),
+    );
+    expect(r8.params?.courses).toBe(6);
+    expect(r8.command).toContain("--preset R8");
+    expect(r8.command).toContain("--set courses=6");
+
+    const travel = evaluateSession(
+      withOverride(withPreset(defaultSession(), "R6-travel"), "courses", 8, 6),
+    );
+    expect(travel.params?.courses).toBe(8);
+    expect(travel.command).toContain("--set courses=8");
+
+    const slim = evaluateSession(
+      withOverride(withPreset(defaultSession(), "R7-slim"), "courses", 6, 7),
+    );
+    expect(slim.params?.courses).toBe(6);
+    expect(slim.command).toContain("--set courses=6");
+  });
+
   it("clears overrides on reset and omits values that match the preset", () => {
     const changed = withOverride(defaultSession(), "body_width", 280, 291.6);
     const restored = evaluateSession(withOverride(changed, "body_width", 291.6, 291.6));

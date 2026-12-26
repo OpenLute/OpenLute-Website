@@ -23,6 +23,8 @@ describe("presets", () => {
       expect(resolved.preset.name).toBe(name);
       expect(validateOverrides(resolved.overrides)).toEqual([]);
       const params = computeParams(resolved.overrides);
+      expect(params.courses).toBeGreaterThanOrEqual(6);
+      expect(params.courses).toBeLessThanOrEqual(8);
       const report = checkPrintability(params);
       expect(report.fits).toBe(true);
       expect(report.needsCentrelineSplit).toBe(false);

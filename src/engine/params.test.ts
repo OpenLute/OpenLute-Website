@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  COURSES_MAX,
+  COURSES_MIN,
   REFERENCE_PARAMS,
   bridgeHoles,
   computeParams,
+  isCoursesCount,
   nutStrings,
   pegHoles,
   roseSpan,
@@ -44,6 +47,21 @@ describe("computeParams OL-R1 reference", () => {
   it("derives pegbox length from courses", () => {
     expect(computeParams({ courses: 6 }).pegbox_length).toBeCloseTo(161.69, 10);
     expect(computeParams({ courses: 8 }).pegbox_length).toBeCloseTo(208.31, 10);
+  });
+
+  it("treats courses as a whole number from 6 to 8", () => {
+    expect(COURSES_MIN).toBe(6);
+    expect(COURSES_MAX).toBe(8);
+    expect(isCoursesCount(6)).toBe(true);
+    expect(isCoursesCount(7)).toBe(true);
+    expect(isCoursesCount(8)).toBe(true);
+    expect(isCoursesCount(5)).toBe(false);
+    expect(isCoursesCount(9)).toBe(false);
+    expect(isCoursesCount(7.5)).toBe(false);
+    expect(computeParams({ courses: 6 }).courses).toBe(6);
+    expect(computeParams({ courses: 8 }).courses).toBe(8);
+    expect(computeParams({ courses: 6 }).string_spread_nut).toBeCloseTo(45.6, 10);
+    expect(computeParams({ courses: 8 }).string_spread_nut).toBeCloseTo(63.84, 10);
   });
 
   it("rejects derived and unknown overrides", () => {

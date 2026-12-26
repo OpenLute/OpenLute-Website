@@ -1,4 +1,11 @@
-import { PRESETS, buildLuteBodyMesh, type BedSize, type LuteParams } from "../engine";
+import {
+  COURSES_MAX,
+  COURSES_MIN,
+  PRESETS,
+  buildLuteBodyMesh,
+  type BedSize,
+  type LuteParams,
+} from "../engine";
 import { renderBed } from "./bed-view";
 import { createBody3dView, type CameraPreset } from "./body3d-view";
 import { PARAM_GROUPS, controlSpec } from "./catalog";
@@ -426,11 +433,12 @@ export function mountApp(root: HTMLElement): void {
       ]),
       el("div", { class: "param-values" }, [
         el("span", { class: "param-current", id: `cur-${alias}` }),
-        el("span", { class: "param-delta", id: `delta-${alias}` }),
+        el("span", { class: "param-delta is-idle", id: `delta-${alias}` }),
         el("button", {
           type: "button",
-          class: "tiny-btn",
+          class: "tiny-btn is-idle",
           "data-reset-alias": alias,
+          disabled: "true",
           text: "Reset",
         }),
       ]),
@@ -449,8 +457,30 @@ export function mountApp(root: HTMLElement): void {
       "data-testid": `num-${alias}`,
       step: String(spec.step),
     });
+    if (alias === "courses") {
+      number.min = String(COURSES_MIN);
+      number.max = String(COURSES_MAX);
+      slider.setAttribute("aria-valuemin", String(COURSES_MIN));
+      slider.setAttribute("aria-valuemax", String(COURSES_MAX));
+      slider.setAttribute("list", "courses-ticks");
+    }
     const meta = el("p", { class: "param-meta", id: `meta-${alias}` });
-    row.append(top, slider, number, meta);
+    row.append(top, slider);
+    if (alias === "courses") {
+      const ticks = el("datalist", { id: "courses-ticks" });
+      for (let n = COURSES_MIN; n <= COURSES_MAX; n += 1) {
+        ticks.append(el("option", { value: String(n), label: String(n) }));
+      }
+      const labels = el("div", {
+        class: "course-ticks",
+        "data-testid": "courses-ticks",
+      });
+      for (let n = COURSES_MIN; n <= COURSES_MAX; n += 1) {
+        labels.append(el("span", { text: String(n) }));
+      }
+      row.append(ticks, labels);
+    }
+    row.append(number, meta);
     return row;
   }
 
@@ -462,7 +492,7 @@ export function mountApp(root: HTMLElement): void {
   function applyValue(alias: string, raw: number, snap: boolean): void {
     const spec = controlSpec(alias);
     const value = spec.integer
-      ? Math.trunc(raw)
+      ? Math.round(raw)
       : snap
         ? Number((Math.round(raw / spec.step) * spec.step).toFixed(6))
         : raw;
@@ -520,14 +550,19 @@ export function mountApp(root: HTMLElement): void {
         const number = must<HTMLInputElement>(root, `#num-${alias}`);
         const min = Math.min(spec.sliderMin, value);
         const max = Math.max(spec.sliderMax, value);
-        slider.min = String(min);
-        slider.max = String(max);
+        if (slider.min !== String(min)) {
+          slider.min = String(min);
+        }
+        if (slider.max !== String(max)) {
+          slider.max = String(max);
+        }
         if (document.activeElement !== slider) {
           slider.value = String(value);
         }
+        slider.setAttribute("aria-valuenow", String(Math.round(value)));
         if (document.activeElement !== number) {
           number.value = spec.integer
-            ? String(Math.trunc(value))
+            ? String(Math.round(value))
             : formatParamValue(value, spec.unit);
         }
         must<HTMLElement>(root, `#cur-${alias}`).textContent =
@@ -539,23 +574,25 @@ export function mountApp(root: HTMLElement): void {
         );
         if (Math.abs(delta) > 1e-12) {
           deltaNode.textContent = formatDelta(delta, spec.unit);
-          deltaNode.hidden = false;
+          deltaNode.classList.remove("is-idle");
           if (resetAlias !== null) {
-            resetAlias.hidden = false;
+            resetAlias.classList.remove("is-idle");
+            resetAlias.disabled = false;
           }
         } else {
           deltaNode.textContent = "";
-          deltaNode.hidden = true;
+          deltaNode.classList.add("is-idle");
           if (resetAlias !== null) {
-            resetAlias.hidden = true;
+            resetAlias.classList.add("is-idle");
+            resetAlias.disabled = true;
           }
         }
         const rangeText =
-          spec.range === undefined
-            ? alias === "courses"
-              ? "whole number 6 to 8"
-              : "no recorded last_ok range"
-            : `tested last_ok ${formatParamValue(spec.range.low, spec.unit)} to ${formatParamValue(spec.range.high, spec.unit)} ${unitLabel(spec.unit)}`;
+          alias === "courses"
+            ? `whole number ${COURSES_MIN} to ${COURSES_MAX}`
+            : spec.range === undefined
+              ? "no recorded last_ok range"
+              : `tested last_ok ${formatParamValue(spec.range.low, spec.unit)} to ${formatParamValue(spec.range.high, spec.unit)} ${unitLabel(spec.unit)}`;
         must<HTMLElement>(root, `#meta-${alias}`).textContent =
           `${spec.note} · ${rangeText}`;
         const row = must<HTMLElement>(root, `[data-alias="${alias}"]`);
@@ -1067,6 +1104,28 @@ export function mountApp(root: HTMLElement): void {
     }
     const value = Number(target.value);
     applyValue(alias, value, target.type === "range");
+  });
+
+  paramGroups.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.type !== "number") {
+      return;
+    }
+    const row = target.closest<HTMLElement>("[data-alias]");
+    const alias = row?.dataset.alias;
+    if (alias === undefined) {
+      return;
+    }
+    const spec = controlSpec(alias);
+    if (!spec.integer) {
+      return;
+    }
+    const value = Number(target.value);
+    if (!Number.isFinite(value)) {
+      return;
+    }
+    applyValue(alias, value, false);
+    target.value = String(Math.round(value));
   });
 
   paramGroups.addEventListener("click", (event) => {
