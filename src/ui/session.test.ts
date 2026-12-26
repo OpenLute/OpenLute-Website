@@ -54,4 +54,26 @@ describe("configurator session", () => {
     expect(restored.hasOverrides).toBe(false);
     expect(evaluateSession(resetOverrides(changed)).hasOverrides).toBe(false);
   });
+
+  it("compares the current R7 build against the R6-travel baseline", () => {
+    const view = evaluateSession({
+      ...defaultSession(),
+      compareEnabled: true,
+      comparePreset: "R6-travel",
+    });
+    expect(view.compareParams?.courses).toBe(6);
+    expect(view.compareOutline.length).toBeGreaterThan(10);
+    const courses = view.comparison?.metrics.find((metric) => metric.key === "courses");
+    expect(courses?.delta).toBe(1);
+    expect(view.split?.needed).toBe(false);
+  });
+
+  it("flags a centreline split when body_width exceeds the usable bed", () => {
+    const view = evaluateSession(
+      withOverride(defaultSession(), "body_width", 400, 291.6),
+    );
+    expect(view.split?.needed).toBe(true);
+    expect(view.split?.affectedParts).toContain("SoundboardBottom");
+    expect(view.split?.halvesFit).toBe(true);
+  });
 });

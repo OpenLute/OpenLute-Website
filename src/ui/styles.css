@@ -172,6 +172,100 @@ h2 {
   font-size: 13px;
 }
 
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.compare-body {
+  margin-top: 14px;
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.compare-table th,
+.compare-table td {
+  text-align: left;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.compare-table th {
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.compare-table .delta-signed {
+  color: var(--brass-2);
+  font-weight: 700;
+}
+
+.compare-table .delta-zero {
+  color: var(--muted);
+}
+
+.compare-body .copy-btn {
+  margin-top: 12px;
+}
+
+.split-banner {
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-raise);
+}
+
+.split-banner strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.split-banner p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.split-banner.is-single {
+  background: var(--ok-bg);
+  border-color: rgba(143, 191, 114, 0.45);
+}
+
+.split-banner.is-single strong {
+  color: var(--ok);
+}
+
+.split-banner.is-split {
+  background: var(--bad-bg);
+  border-color: rgba(224, 138, 109, 0.5);
+}
+
+.split-banner.is-split strong {
+  color: var(--bad);
+}
+
+.validation-split {
+  margin: 12px 0 0;
+}
+
+.split-parts {
+  margin-top: 12px;
+}
+
+.split-parts h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+
 .ghost-btn,
 .copy-btn,
 .tiny-btn {
@@ -307,6 +401,14 @@ h2 {
   stroke-width: 1.4;
 }
 
+.compare-outline {
+  fill: none;
+  stroke: #f0c98a;
+  stroke-width: 2;
+  stroke-dasharray: 7 4;
+  pointer-events: none;
+}
+
 .neck-shape,
 .pegbox-shape {
   fill: #8a5428;
@@ -338,6 +440,19 @@ h2 {
   stroke: rgba(244, 234, 219, 0.35);
   stroke-width: 0.7;
   stroke-dasharray: 4 3;
+}
+
+.centreline-split-guide {
+  fill: none;
+  stroke: #e08a6d;
+  stroke-width: 1.6;
+  stroke-dasharray: 7 4;
+}
+
+.split-guide-label {
+  fill: #e08a6d;
+  font-size: 9px;
+  font-family: var(--font-ui);
 }
 
 .string-line {
@@ -387,6 +502,17 @@ h2 {
   stroke: #e08a6d;
   stroke-width: 1.6;
   fill: #7a3b2c;
+}
+
+.bed-part.is-split polygon {
+  stroke: #f0c98a;
+  stroke-dasharray: 4 2;
+}
+
+.bed-split-guide {
+  stroke: #f4eadb;
+  stroke-width: 1.1;
+  stroke-dasharray: 5 3;
 }
 
 .bed-part-label {
@@ -555,7 +681,8 @@ h2 {
   .col-status,
   .metric-grid,
   .bed-controls,
-  .preset-grid {
+  .preset-grid,
+  .compare-grid {
     grid-template-columns: 1fr;
   }
 

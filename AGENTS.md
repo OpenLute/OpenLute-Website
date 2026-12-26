@@ -30,6 +30,8 @@ Engine modules:
 | `validate.ts`     | `validateOverrides` structured issues                                                    |
 | `outline.ts`      | clamped cubic B-spline + `sampleOutline`                                                 |
 | `printability.ts` | estimated part boxes, Z-rotation bed fit, centreline-split flag                          |
+| `split.ts`        | centreline-split analysis, half-part fit, overflow, minimum unsplit bed width            |
+| `compare.ts`      | signed parameter / derived-metric / plate / bed-fit deltas against a baseline            |
 | `cli.ts`          | `python3 -m openlute.build --preset …` command text                                      |
 
 ## Verification

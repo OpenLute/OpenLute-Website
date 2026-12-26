@@ -13,6 +13,8 @@ import {
   defaultSession,
   evaluateSession,
   resetOverrides,
+  withCompareEnabled,
+  withComparePreset,
   withOverride,
   withPreset,
   withoutOverride,
@@ -106,6 +108,33 @@ export function mountApp(root: HTMLElement): void {
     el("p", { class: "preset-description", id: "preset-description" }),
   ]);
 
+  const comparePanel = el(
+    "section",
+    { class: "panel", "data-testid": "compare-panel" },
+    [
+      el("div", { class: "panel-head" }, [
+        el("h2", { text: "Compare presets" }),
+        el("button", {
+          type: "button",
+          class: "ghost-btn",
+          id: "compare-toggle",
+          "data-testid": "compare-toggle",
+          text: "Show comparison",
+        }),
+      ]),
+      el("p", {
+        class: "panel-note",
+        text: "Pick a baseline preset to overlay its outline and read signed deltas against the current build.",
+      }),
+      el("div", { class: "compare-grid", id: "compare-grid" }),
+      el("div", {
+        class: "compare-body",
+        id: "compare-body",
+        "data-testid": "compare-body",
+      }),
+    ],
+  );
+
   const paramsPanel = el("section", { class: "panel params-panel" }, [
     el("div", { class: "panel-head" }, [
       el("h2", { text: "Parameters" }),
@@ -153,6 +182,11 @@ export function mountApp(root: HTMLElement): void {
         }),
       ]),
     ]),
+    el("div", {
+      class: "split-banner",
+      id: "split-banner",
+      "data-testid": "split-banner",
+    }),
     el("div", { class: "bed-controls", id: "bed-controls" }),
     el("div", { class: "svg-frame bed-frame" }, [
       svgEl({ id: "bed-svg", "data-testid": "bed-svg", viewBox: "0 0 100 100" }),
@@ -163,6 +197,11 @@ export function mountApp(root: HTMLElement): void {
       "data-testid": "bed-fit-status",
     }),
     el("ul", { class: "part-list", id: "part-list", "data-testid": "part-list" }),
+    el("div", {
+      class: "split-parts",
+      id: "split-parts",
+      "data-testid": "split-parts",
+    }),
   ]);
 
   const metricsPanel = el("section", { class: "panel" }, [
@@ -181,6 +220,11 @@ export function mountApp(root: HTMLElement): void {
       "data-testid": "geometry-list",
     }),
     el("ul", { class: "issue-list", id: "issue-list", "data-testid": "issue-list" }),
+    el("div", {
+      class: "split-banner validation-split",
+      id: "validation-split",
+      "data-testid": "validation-split",
+    }),
   ]);
 
   const cliPanel = el("section", { class: "cli-bar", "data-testid": "cli-bar" }, [
@@ -212,7 +256,7 @@ export function mountApp(root: HTMLElement): void {
   const right = el("div", { class: "col col-status" }, [metricsPanel, validationPanel]);
   const layout = el("div", { class: "app-grid" }, [left, centre, right]);
 
-  root.append(header, cliPanel, presetPanel, layout);
+  root.append(header, cliPanel, presetPanel, comparePanel, layout);
 
   const presetGrid = must<HTMLElement>(root, "#preset-grid");
   for (const preset of PRESETS) {
@@ -224,6 +268,18 @@ export function mountApp(root: HTMLElement): void {
     });
     button.append(el("strong", { text: preset.name }));
     presetGrid.append(button);
+  }
+
+  const compareGrid = must<HTMLElement>(root, "#compare-grid");
+  for (const preset of PRESETS) {
+    const button = el("button", {
+      type: "button",
+      class: "preset-card compare-card",
+      "data-compare-preset": preset.name,
+      "data-testid": `compare-preset-${preset.name}`,
+    });
+    button.append(el("strong", { text: preset.name }));
+    compareGrid.append(button);
   }
 
   const paramGroups = must<HTMLElement>(root, "#param-groups");
@@ -467,9 +523,36 @@ export function mountApp(root: HTMLElement): void {
       );
     }
 
+    const compareToggle = must<HTMLButtonElement>(root, "#compare-toggle");
+    compareToggle.textContent = state.compareEnabled
+      ? "Hide comparison"
+      : "Show comparison";
+    compareToggle.setAttribute("aria-pressed", state.compareEnabled ? "true" : "false");
+    for (const button of compareGrid.querySelectorAll<HTMLButtonElement>(
+      ".compare-card",
+    )) {
+      const name = button.dataset.comparePreset;
+      button.classList.toggle("is-active", name === state.comparePreset);
+      button.setAttribute(
+        "aria-pressed",
+        name === state.comparePreset ? "true" : "false",
+      );
+    }
+    renderCompare(view);
+
     const outlineSvg = must<SVGSVGElement>(root, "#outline-svg");
     if (params !== undefined) {
-      renderOutline(outlineSvg, params, view.outline);
+      renderOutline(outlineSvg, params, view.outline, {
+        comparison:
+          state.compareEnabled && view.compareParams !== undefined
+            ? {
+                name: state.comparePreset,
+                params: view.compareParams,
+                outline: view.compareOutline,
+              }
+            : undefined,
+        centrelineSplit: view.split?.needed === true,
+      });
     } else {
       outlineSvg.replaceChildren();
     }
@@ -500,10 +583,12 @@ export function mountApp(root: HTMLElement): void {
       `Plate ${plate + 1} / ${Math.max(plates, 1)}`;
     const bedSvg = must<SVGSVGElement>(root, "#bed-svg");
     if (layoutView !== undefined) {
-      renderBed(bedSvg, state.bed, state.margin, layoutView, plate);
+      renderBed(bedSvg, state.bed, state.margin, layoutView, plate, view.split);
     } else {
       bedSvg.replaceChildren();
     }
+
+    renderSplit(view);
 
     const fitStatus = must<HTMLElement>(root, "#bed-fit-status");
     if (view.printability === undefined) {
@@ -538,6 +623,237 @@ export function mountApp(root: HTMLElement): void {
     }
     must<HTMLElement>(root, "#cli-command").textContent = view.command;
   }
+
+  function formatSignedDelta(delta: number, unit: string): string {
+    if (unit === "courses" || unit === "plates") {
+      const sign = delta > 0 ? "+" : "";
+      return `${sign}${Math.trunc(delta)} ${unit}`;
+    }
+    return formatDelta(delta, "mm");
+  }
+
+  function fitLabel(fits: boolean, split: boolean): string {
+    if (split) {
+      return "Centreline split";
+    }
+    return fits ? "Bed fit OK" : "Bed overflow";
+  }
+
+  function renderCompare(view: SessionView): void {
+    const body = must<HTMLElement>(root, "#compare-body");
+    body.hidden = !state.compareEnabled;
+    body.replaceChildren();
+    if (!state.compareEnabled) {
+      return;
+    }
+    const comparison = view.comparison;
+    if (comparison === undefined) {
+      body.append(
+        el("p", {
+          class: "panel-note",
+          text: "Comparison is unavailable until the current parameters evaluate.",
+        }),
+      );
+      return;
+    }
+
+    const table = el("table", {
+      class: "compare-table",
+      "data-testid": "compare-table",
+    });
+    const head = el("thead");
+    head.append(
+      el("tr", {}, [
+        el("th", { text: "Metric" }),
+        el("th", { text: "Current" }),
+        el("th", { text: state.comparePreset }),
+        el("th", { text: "Delta" }),
+      ]),
+    );
+    table.append(head);
+    const tbody = el("tbody");
+    for (const metric of comparison.metrics) {
+      const currentText =
+        metric.unit === "mm"
+          ? formatMm(metric.current, 2)
+          : `${metric.unit === "courses" ? Math.trunc(metric.current) : metric.current} ${metric.unit}`;
+      const baselineText =
+        metric.unit === "mm"
+          ? formatMm(metric.baseline, 2)
+          : `${metric.unit === "courses" ? Math.trunc(metric.baseline) : metric.baseline} ${metric.unit}`;
+      tbody.append(
+        el("tr", { "data-testid": `compare-row-${metric.key}` }, [
+          el("td", { text: metric.label }),
+          el("td", {
+            "data-testid": `compare-current-${metric.key}`,
+            text: currentText,
+          }),
+          el("td", {
+            "data-testid": `compare-baseline-${metric.key}`,
+            text: baselineText,
+          }),
+          el("td", {
+            class: metric.delta === 0 ? "delta-zero" : "delta-signed",
+            "data-testid": `compare-delta-${metric.key}`,
+            text: formatSignedDelta(metric.delta, metric.unit),
+          }),
+        ]),
+      );
+    }
+    tbody.append(
+      el("tr", { "data-testid": "compare-row-bed_fit" }, [
+        el("td", { text: "Bed fit" }),
+        el("td", {
+          "data-testid": "compare-current-bed_fit",
+          text: fitLabel(
+            comparison.status.currentFits,
+            comparison.status.currentNeedsCentrelineSplit,
+          ),
+        }),
+        el("td", {
+          "data-testid": "compare-baseline-bed_fit",
+          text: fitLabel(
+            comparison.status.baselineFits,
+            comparison.status.baselineNeedsCentrelineSplit,
+          ),
+        }),
+        el("td", {
+          "data-testid": "compare-delta-bed_fit",
+          text:
+            comparison.status.currentFits === comparison.status.baselineFits &&
+            comparison.status.currentNeedsCentrelineSplit ===
+              comparison.status.baselineNeedsCentrelineSplit
+              ? "same"
+              : "differs",
+        }),
+      ]),
+    );
+    table.append(tbody);
+    body.append(table);
+    body.append(
+      el("button", {
+        type: "button",
+        class: "copy-btn",
+        id: "apply-compare-preset",
+        "data-testid": "apply-compare-preset",
+        text: `Switch to ${state.comparePreset}`,
+      }),
+    );
+  }
+
+  function fillSplitBanner(host: HTMLElement, view: SessionView): void {
+    host.replaceChildren();
+    const split = view.split;
+    if (split === undefined) {
+      host.className = `${host.className.replace(/ is-\w+/g, "")} split-banner`;
+      host.append(
+        el("p", {
+          class: "panel-note",
+          text: "Centreline-split analysis is unavailable until parameters evaluate.",
+        }),
+      );
+      return;
+    }
+    if (!split.needed) {
+      host.className = "split-banner is-single";
+      host.append(
+        el("strong", {
+          "data-testid":
+            host.id === "split-banner"
+              ? "single-piece-print"
+              : "validation-single-piece",
+          text: "Single-piece print",
+        }),
+        el("p", {
+          text: `Soundboard and bowl fit the usable bed (${formatMm(split.usableWidthMm)} wide) without a centreline split.`,
+        }),
+      );
+      return;
+    }
+    host.className = "split-banner is-split";
+    host.append(
+      el("strong", { text: "Centreline split required" }),
+      el("p", {
+        text: `Body width ${formatMm(split.bodyWidthMm, 2)} exceeds the usable ${formatMm(split.usableWidthMm)} bed by ${formatMm(split.overflowMm)}. Print the bowl and soundboard as centreline halves, or use a bed at least ${formatMm(split.minBedWidthUnsplitMm)} wide.`,
+      }),
+    );
+  }
+
+  function renderSplit(view: SessionView): void {
+    fillSplitBanner(must<HTMLElement>(root, "#split-banner"), view);
+    fillSplitBanner(must<HTMLElement>(root, "#validation-split"), view);
+
+    const host = must<HTMLElement>(root, "#split-parts");
+    host.replaceChildren();
+    const split = view.split;
+    if (split === undefined || !split.needed) {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    host.append(
+      el("h3", { text: "Half-part fit after centreline split" }),
+      el("p", {
+        class: "panel-note",
+        "data-testid": "split-halves-fit",
+        text: split.halvesFit
+          ? "Every halved soundboard and bowl part fits the current bed."
+          : "One or more halved parts still overflow this bed.",
+      }),
+    );
+    const list = el("ul", {
+      class: "part-list",
+      "data-testid": "split-part-list",
+    });
+    for (const part of split.parts) {
+      const item = el("li", {
+        class: part.half.fits ? "ok" : "bad",
+        "data-testid": `split-part-${part.name}`,
+      });
+      item.append(
+        el("strong", { text: part.name }),
+        el("span", {
+          text: `unsplit ${formatMm(part.unsplit.x)} × ${formatMm(part.unsplit.y)} · overflow ${formatMm(part.unsplit.overflowMm)} · half ${formatMm(part.half.x)} × ${formatMm(part.half.y)} · min bed ${formatMm(part.minBedWidthUnsplitMm)}`,
+        }),
+        el("em", { text: part.half.fits ? "half fits" : "half overflow" }),
+      );
+      list.append(item);
+    }
+    host.append(list);
+  }
+
+  must<HTMLButtonElement>(root, "#compare-toggle").addEventListener("click", () => {
+    state = withCompareEnabled(state, !state.compareEnabled);
+    render();
+  });
+
+  compareGrid.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>("[data-compare-preset]");
+    const name = button?.dataset.comparePreset;
+    if (name === undefined) {
+      return;
+    }
+    state = withComparePreset(state, name);
+    render();
+  });
+
+  must<HTMLElement>(root, "#compare-body").addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>("#apply-compare-preset");
+    if (button === null) {
+      return;
+    }
+    state = withPreset(state, state.comparePreset);
+    plate = 0;
+    render();
+  });
 
   presetGrid.addEventListener("click", (event) => {
     const target = event.target;

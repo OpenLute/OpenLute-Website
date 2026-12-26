@@ -7,7 +7,9 @@ import {
   DEFAULT_MARGIN,
   GEOMETRY_CHECKS,
   ParamError,
+  analyzeCentrelineSplit,
   checkPrintability,
+  compareConfigurations,
   computeParams,
   generateBuildCommand,
   layoutPrintPlates,
@@ -15,6 +17,8 @@ import {
   sampleOutline,
   validateOverrides,
   type BedSize,
+  type CentrelineSplitAnalysis,
+  type ComparisonReport,
   type LuteParams,
   type OutlinePoint,
   type ParamOverrides,
@@ -29,6 +33,8 @@ export interface SessionState {
   readonly bed: BedSize;
   readonly margin: number;
   readonly outDir: string;
+  readonly compareEnabled: boolean;
+  readonly comparePreset: string;
 }
 
 export interface GeometryCheckStatus {
@@ -50,6 +56,10 @@ export interface SessionView {
   readonly command: string;
   readonly hasOverrides: boolean;
   readonly evaluationError: string | undefined;
+  readonly split: CentrelineSplitAnalysis | undefined;
+  readonly comparison: ComparisonReport | undefined;
+  readonly compareParams: LuteParams | undefined;
+  readonly compareOutline: readonly OutlinePoint[];
 }
 
 export const DEFAULT_OUT_DIR = "out";
@@ -62,7 +72,23 @@ export function defaultSession(): SessionState {
     bed: DEFAULT_BED,
     margin: DEFAULT_MARGIN,
     outDir: DEFAULT_OUT_DIR,
+    compareEnabled: false,
+    comparePreset: "R6-travel",
   };
+}
+
+export function withCompareEnabled(
+  state: SessionState,
+  compareEnabled: boolean,
+): SessionState {
+  return { ...state, compareEnabled };
+}
+
+export function withComparePreset(
+  state: SessionState,
+  comparePreset: string,
+): SessionState {
+  return { ...state, comparePreset, compareEnabled: true };
 }
 
 export function withPreset(state: SessionState, preset: string): SessionState {
@@ -148,6 +174,22 @@ export function evaluateSession(state: SessionState): SessionView {
     params === undefined
       ? []
       : sampleOutline(params.body_length, params.body_width, OUTLINE_SAMPLES);
+  const split =
+    params === undefined
+      ? undefined
+      : analyzeCentrelineSplit(params, state.bed, state.margin);
+
+  const compareResolved = resolvePreset(state.comparePreset);
+  const compareParams = computeParams(compareResolved.overrides);
+  const compareOutline = sampleOutline(
+    compareParams.body_length,
+    compareParams.body_width,
+    OUTLINE_SAMPLES,
+  );
+  const comparison =
+    params === undefined
+      ? undefined
+      : compareConfigurations(params, compareParams, state.bed, state.margin);
 
   return {
     state,
@@ -162,5 +204,9 @@ export function evaluateSession(state: SessionState): SessionView {
     command,
     hasOverrides: Object.keys(state.overrides).length > 0,
     evaluationError,
+    split,
+    comparison,
+    compareParams,
+    compareOutline,
   };
 }
