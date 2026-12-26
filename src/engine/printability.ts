@@ -299,6 +299,142 @@ export function needsCentrelineSplit(
   return bodyWidth > Math.max(usable.x, usable.y);
 }
 
+export interface PlacedPart {
+  readonly name: string;
+  readonly fits: boolean;
+  readonly width: number;
+  readonly depth: number;
+  readonly height: number;
+  readonly degrees: number;
+  readonly plate: number;
+  readonly x: number;
+  readonly y: number;
+  readonly cornersXY: readonly Point2[];
+}
+
+export interface PrintPlateLayout {
+  readonly plates: number;
+  readonly gap: number;
+  readonly usable: { readonly x: number; readonly y: number; readonly z: number };
+  readonly parts: readonly PlacedPart[];
+}
+
+function rotatePoint(point: Point2, degrees: number): Point2 {
+  const rad = (degrees * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return [point[0] * c - point[1] * s, point[0] * s + point[1] * c];
+}
+
+function boundsOf(points: readonly Point2[]): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/**
+ * Rotate each estimated part by its best Z fit, then shelf-pack the rotated
+ * AABBs onto as many printer plates as needed. Pure geometry: no DOM.
+ */
+export function layoutPrintPlates(
+  p: LuteParams,
+  bed: BedSize = DEFAULT_BED,
+  margin: number = DEFAULT_MARGIN,
+  gap: number = 4,
+): PrintPlateLayout {
+  const usable = usableBed(bed, margin);
+  const boxes = estimateParts(p);
+  const prepared = boxes.map((part) => {
+    const fit = bestFootprint(part.cornersXY, [usable.x, usable.y]);
+    const height = part.size.z;
+    const fits = fit.fits && height <= usable.z;
+    const rotated = part.cornersXY.map((corner) => rotatePoint(corner, fit.degrees));
+    const bounds = boundsOf(rotated);
+    const local = rotated.map(
+      (corner) => [corner[0] - bounds.minX, corner[1] - bounds.minY] as Point2,
+    );
+    return {
+      name: part.name,
+      fits,
+      width: fit.width,
+      depth: fit.depth,
+      height,
+      degrees: fit.degrees,
+      local,
+      area: fit.width * fit.depth,
+    };
+  });
+
+  prepared.sort((a, b) => b.area - a.area || a.name.localeCompare(b.name));
+
+  const placed: PlacedPart[] = [];
+  let plate = 0;
+  let cursorX = margin;
+  let cursorY = margin;
+  let rowDepth = 0;
+  const right = bed[0] - margin;
+  const bottom = bed[1] - margin;
+
+  const startPlate = (): void => {
+    plate += 1;
+    cursorX = margin;
+    cursorY = margin;
+    rowDepth = 0;
+  };
+
+  for (const part of prepared) {
+    const fitsRow = cursorX === margin || cursorX + part.width <= right + 1e-9;
+    if (!fitsRow) {
+      cursorX = margin;
+      cursorY += rowDepth + gap;
+      rowDepth = 0;
+    }
+    const fitsPlate = cursorY === margin || cursorY + part.depth <= bottom + 1e-9;
+    if (!fitsPlate) {
+      startPlate();
+    }
+    const originX = cursorX;
+    const originY = cursorY;
+    placed.push({
+      name: part.name,
+      fits: part.fits,
+      width: part.width,
+      depth: part.depth,
+      height: part.height,
+      degrees: part.degrees,
+      plate,
+      x: originX,
+      y: originY,
+      cornersXY: part.local.map(
+        (corner) => [corner[0] + originX, corner[1] + originY] as Point2,
+      ),
+    });
+    cursorX += part.width + gap;
+    rowDepth = Math.max(rowDepth, part.depth);
+  }
+
+  placed.sort((a, b) => a.plate - b.plate || a.name.localeCompare(b.name));
+  return {
+    plates: prepared.length === 0 ? 0 : plate + 1,
+    gap,
+    usable,
+    parts: placed,
+  };
+}
+
 export function checkPrintability(
   p: LuteParams,
   bed: BedSize = DEFAULT_BED,

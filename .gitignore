@@ -65,6 +65,10 @@ node_modules/
 dist/
 build/
 out/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 .cache/
 coverage/
 .nyc_output/

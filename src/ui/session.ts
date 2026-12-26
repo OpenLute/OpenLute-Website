@@ -1,0 +1,166 @@
+/**
+ * Configurator session: preset + user overrides + printer bed.
+ * Evaluation stays in src/engine/; this module only assembles a view model.
+ */
+import {
+  DEFAULT_BED,
+  DEFAULT_MARGIN,
+  GEOMETRY_CHECKS,
+  ParamError,
+  checkPrintability,
+  computeParams,
+  generateBuildCommand,
+  layoutPrintPlates,
+  resolvePreset,
+  sampleOutline,
+  validateOverrides,
+  type BedSize,
+  type LuteParams,
+  type OutlinePoint,
+  type ParamOverrides,
+  type PrintPlateLayout,
+  type PrintabilityReport,
+  type ValidationIssue,
+} from "../engine";
+
+export interface SessionState {
+  readonly preset: string;
+  readonly overrides: ParamOverrides;
+  readonly bed: BedSize;
+  readonly margin: number;
+  readonly outDir: string;
+}
+
+export interface GeometryCheckStatus {
+  readonly name: string;
+  readonly ok: boolean;
+  readonly message: string;
+}
+
+export interface SessionView {
+  readonly state: SessionState;
+  readonly presetDescription: string;
+  readonly presetParams: LuteParams;
+  readonly params: LuteParams | undefined;
+  readonly issues: readonly ValidationIssue[];
+  readonly geometry: readonly GeometryCheckStatus[];
+  readonly printability: PrintabilityReport | undefined;
+  readonly layout: PrintPlateLayout | undefined;
+  readonly outline: readonly OutlinePoint[];
+  readonly command: string;
+  readonly hasOverrides: boolean;
+  readonly evaluationError: string | undefined;
+}
+
+export const DEFAULT_OUT_DIR = "out";
+export const OUTLINE_SAMPLES = 96;
+
+export function defaultSession(): SessionState {
+  return {
+    preset: "R7",
+    overrides: {},
+    bed: DEFAULT_BED,
+    margin: DEFAULT_MARGIN,
+    outDir: DEFAULT_OUT_DIR,
+  };
+}
+
+export function withPreset(state: SessionState, preset: string): SessionState {
+  return { ...state, preset, overrides: {} };
+}
+
+export function withOverride(
+  state: SessionState,
+  alias: string,
+  value: number,
+  presetValue: number,
+): SessionState {
+  const next = { ...state.overrides };
+  if (value === presetValue) {
+    delete next[alias];
+  } else {
+    next[alias] = value;
+  }
+  return { ...state, overrides: next };
+}
+
+export function withoutOverride(state: SessionState, alias: string): SessionState {
+  if (!(alias in state.overrides)) {
+    return state;
+  }
+  const next = { ...state.overrides };
+  delete next[alias];
+  return { ...state, overrides: next };
+}
+
+export function resetOverrides(state: SessionState): SessionState {
+  return { ...state, overrides: {} };
+}
+
+function geometryStatus(params: LuteParams): GeometryCheckStatus[] {
+  return GEOMETRY_CHECKS.map(({ name, check }) => {
+    try {
+      check(params);
+      return { name, ok: true, message: "pass" };
+    } catch (error) {
+      const message =
+        error instanceof ParamError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : String(error);
+      return { name, ok: false, message };
+    }
+  });
+}
+
+export function evaluateSession(state: SessionState): SessionView {
+  const resolved = resolvePreset(state.preset);
+  const presetParams = computeParams(resolved.overrides);
+  const merged = resolvePreset(state.preset, state.overrides);
+  const issues = validateOverrides(merged.overrides);
+  const command = generateBuildCommand({
+    preset: state.preset,
+    overrides: state.overrides,
+    bed: state.bed,
+    margin: state.margin,
+    out: state.outDir,
+  });
+
+  let params: LuteParams | undefined;
+  let evaluationError: string | undefined;
+  try {
+    params = computeParams(merged.overrides);
+  } catch (error) {
+    evaluationError = error instanceof Error ? error.message : String(error);
+  }
+
+  const geometry = params === undefined ? [] : geometryStatus(params);
+  const printability =
+    params === undefined
+      ? undefined
+      : checkPrintability(params, state.bed, state.margin);
+  const layout =
+    params === undefined
+      ? undefined
+      : layoutPrintPlates(params, state.bed, state.margin);
+  const outline =
+    params === undefined
+      ? []
+      : sampleOutline(params.body_length, params.body_width, OUTLINE_SAMPLES);
+
+  return {
+    state,
+    presetDescription: resolved.preset.description,
+    presetParams,
+    params,
+    issues,
+    geometry,
+    printability,
+    layout,
+    outline,
+    command,
+    hasOverrides: Object.keys(state.overrides).length > 0,
+    evaluationError,
+  };
+}

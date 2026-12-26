@@ -13,7 +13,8 @@ and the `openlute.build` CLI come from Matt's `openlute-freecad` reconstruction.
 **Unit 1:** Vite + TypeScript scaffold, GitHub Actions CI, and the pure
 `src/engine/` parameter / validation / outline / printability / CLI engine.
 
-**Unit 2** (later): interactive UI and 2D/3D previewer.
+**Unit 2:** interactive preset selector, parameter sliders, live lute outline,
+print-bed previewer, and copyable `openlute.build` command bar.
 
 ## Engine
 
@@ -44,6 +45,7 @@ npm ci
 npm run typecheck
 npm test
 npm run build
+npm run test:e2e
 npm run dev
 ```
 

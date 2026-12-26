@@ -1,5 +1,8 @@
-/** Placeholder entry for the Vite scaffold. The interactive UI is Unit 2. */
-const root = document.querySelector("main");
-if (root === null) {
-  throw new Error("missing <main> root");
+import "./ui/styles.css";
+import { mountApp } from "./ui/app";
+
+const root = document.querySelector("#app");
+if (!(root instanceof HTMLElement)) {
+  throw new Error("missing #app root");
 }
+mountApp(root);

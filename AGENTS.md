@@ -15,10 +15,10 @@ Keep this engine faithful to those sources.
 - `src/engine/` — pure TypeScript domain engine. **Zero DOM / browser imports.**
   Presets, limits, derived parameters, validation, B-spline outline, print-bed
   fit, and CLI command generation live here.
-- `src/main.ts` + `index.html` — Vite scaffold only. The interactive UI is Unit 2;
-  do not grow a configurator UI in engine PRs.
-- Unit 2 may import `src/engine/` and must not put geometry or validation in the
-  UI layer.
+- `src/ui/` + `src/main.ts` + `index.html` — interactive configurator UI.
+  Import `src/engine/`; do not put geometry or validation in the UI layer.
+- `src/engine/printability.ts` also exports `layoutPrintPlates` for the bed
+  previewer. Keep that helper pure and unit-tested.
 
 Engine modules:
 
@@ -42,9 +42,12 @@ npm run lint
 npm run format:check
 npm test
 npm run build
+npm run test:e2e
 ```
 
-All five must pass before a PR is ready. CI runs the same commands plus gitleaks.
+The first five must pass before a PR is ready. `test:e2e` builds the app and
+runs Playwright against the preview server. CI runs the same commands plus
+gitleaks.
 
 ## Invariants
 

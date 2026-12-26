@@ -70,9 +70,12 @@ export {
   bedProblems,
   needsCentrelineSplit,
   checkPrintability,
+  layoutPrintPlates,
   type BedSize,
   type PartBox,
   type PartFit,
+  type PlacedPart,
+  type PrintPlateLayout,
   type PrintabilityReport,
 } from "./printability";
 export { generateBuildCommand, quoteShell, type BuildCommandOptions } from "./cli";

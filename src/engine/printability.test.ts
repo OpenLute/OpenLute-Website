@@ -7,6 +7,7 @@ import {
   checkPrintability,
   estimateParts,
   footprint,
+  layoutPrintPlates,
   needsCentrelineSplit,
   usableBed,
 } from "./printability";
@@ -78,5 +79,34 @@ describe("printability", () => {
     const report = checkPrintability(params);
     expect(report.fits).toBe(false);
     expect(report.needsCentrelineSplit).toBe(false);
+  });
+
+  it("packs every estimated part onto one or more plates with Z rotation", () => {
+    const params = computeParams();
+    const layout = layoutPrintPlates(params);
+    expect(layout.parts).toHaveLength(16);
+    expect(layout.plates).toBeGreaterThan(0);
+    expect(layout.usable).toEqual({ x: 299, y: 299, z: 277 });
+    for (const part of layout.parts) {
+      expect(part.fits).toBe(true);
+      expect(part.cornersXY.length).toBeGreaterThanOrEqual(4);
+      expect(part.x).toBeGreaterThanOrEqual(DEFAULT_MARGIN);
+      expect(part.y).toBeGreaterThanOrEqual(DEFAULT_MARGIN);
+      expect(part.width).toBeGreaterThan(0);
+      expect(part.depth).toBeGreaterThan(0);
+    }
+    const names = new Set(layout.parts.map((part) => part.name));
+    expect(names.has("BowlBottom")).toBe(true);
+    expect(names.has("SoundboardTop")).toBe(true);
+    expect(names.has("Neck")).toBe(true);
+    expect(names.has("Pegbox")).toBe(true);
+  });
+
+  it("opens another plate when a part cannot share the current shelf", () => {
+    const params = computeParams({ body_width: 290 });
+    const layout = layoutPrintPlates(params, [305, 305, 280], 3, 4);
+    const plates = new Set(layout.parts.map((part) => part.plate));
+    expect(plates.size).toBe(layout.plates);
+    expect(layout.plates).toBeGreaterThan(1);
   });
 });

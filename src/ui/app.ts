@@ -1,0 +1,666 @@
+import { PRESETS, type BedSize, type LuteParams } from "../engine";
+import { renderBed } from "./bed-view";
+import { PARAM_GROUPS, controlSpec } from "./catalog";
+import {
+  formatDelta,
+  formatMm,
+  formatParamValue,
+  humanAlias,
+  unitLabel,
+} from "./format";
+import { renderOutline } from "./outline-view";
+import {
+  defaultSession,
+  evaluateSession,
+  resetOverrides,
+  withOverride,
+  withPreset,
+  withoutOverride,
+  type SessionView,
+} from "./session";
+
+const DERIVED_METRICS: readonly { key: keyof LuteParams; label: string }[] = [
+  { key: "neck_length", label: "Neck length" },
+  { key: "pegbox_length", label: "Pegbox length" },
+  { key: "string_spread_nut", label: "String spread, nut" },
+  { key: "string_spread_bridge", label: "String spread, bridge" },
+  { key: "neck_width_heel", label: "Neck width, heel" },
+  { key: "neck_width_end", label: "Neck width, end" },
+  { key: "pegbox_width", label: "Pegbox width" },
+  { key: "bridge_length", label: "Bridge length" },
+  { key: "rose_x", label: "Rose centre X" },
+  { key: "soundboard_split_x", label: "Soundboard split X" },
+  { key: "string_nut_x", label: "Nut string X" },
+  { key: "string_bridge_x", label: "Bridge string X" },
+];
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string> = {},
+  children: Array<Node | string> = [],
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === "class") {
+      node.className = value;
+    } else if (key === "text") {
+      node.textContent = value;
+    } else {
+      node.setAttribute(key, value);
+    }
+  }
+  for (const child of children) {
+    node.append(child);
+  }
+  return node;
+}
+
+function svgEl(attrs: Record<string, string> = {}): SVGSVGElement {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [key, value] of Object.entries(attrs)) {
+    node.setAttribute(key, value);
+  }
+  return node;
+}
+
+function must<T extends Element>(root: ParentNode, selector: string): T {
+  const node = root.querySelector(selector);
+  if (node === null) {
+    throw new Error(`missing ${selector}`);
+  }
+  return node as T;
+}
+
+export function mountApp(root: HTMLElement): void {
+  let state = defaultSession();
+  let plate = 0;
+  let copyTimer: number | undefined;
+
+  root.replaceChildren();
+  root.className = "app-shell";
+
+  const header = el("header", { class: "app-header" }, [
+    el("div", { class: "brand" }, [
+      el("p", { class: "eyebrow", text: "OpenLute OL-R1 workshop" }),
+      el("h1", { text: "Parameter configurator" }),
+      el("p", {
+        class: "lede",
+        text: "Tune a printable Renaissance lute, watch the outline and bed fit update, then copy the build command.",
+      }),
+    ]),
+    el("div", { class: "header-status", id: "header-status" }),
+  ]);
+
+  const presetPanel = el("section", { class: "panel", "data-testid": "preset-panel" }, [
+    el("div", { class: "panel-head" }, [
+      el("h2", { text: "Preset" }),
+      el("button", {
+        type: "button",
+        class: "ghost-btn",
+        id: "reset-preset",
+        "data-testid": "reset-preset",
+        text: "Reset to preset",
+      }),
+    ]),
+    el("div", { class: "preset-grid", id: "preset-grid" }),
+    el("p", { class: "preset-description", id: "preset-description" }),
+  ]);
+
+  const paramsPanel = el("section", { class: "panel params-panel" }, [
+    el("div", { class: "panel-head" }, [
+      el("h2", { text: "Parameters" }),
+      el("p", {
+        class: "panel-note",
+        text: "Sliders follow each parameter’s tested last_ok range. Type past the range to see the recorded failure reason.",
+      }),
+    ]),
+    el("div", { id: "param-groups" }),
+  ]);
+
+  const outlinePanel = el("section", { class: "panel preview-panel" }, [
+    el("div", { class: "panel-head" }, [
+      el("h2", { text: "Body outline" }),
+      el("p", {
+        class: "panel-note",
+        text: "Clamped cubic B-spline scaled to body length and width, with nut, bridge, rose, neck, and pegbox.",
+      }),
+    ]),
+    el("div", { class: "svg-frame" }, [
+      svgEl({
+        id: "outline-svg",
+        "data-testid": "outline-svg",
+        viewBox: "0 0 100 100",
+      }),
+    ]),
+  ]);
+
+  const bedPanel = el("section", { class: "panel preview-panel" }, [
+    el("div", { class: "panel-head" }, [
+      el("h2", { text: "Print bed" }),
+      el("div", { class: "plate-pager" }, [
+        el("button", {
+          type: "button",
+          class: "ghost-btn",
+          id: "plate-prev",
+          text: "Prev plate",
+        }),
+        el("span", { id: "plate-label", "data-testid": "plate-label" }),
+        el("button", {
+          type: "button",
+          class: "ghost-btn",
+          id: "plate-next",
+          text: "Next plate",
+        }),
+      ]),
+    ]),
+    el("div", { class: "bed-controls", id: "bed-controls" }),
+    el("div", { class: "svg-frame bed-frame" }, [
+      svgEl({ id: "bed-svg", "data-testid": "bed-svg", viewBox: "0 0 100 100" }),
+    ]),
+    el("p", {
+      class: "panel-note",
+      id: "bed-fit-status",
+      "data-testid": "bed-fit-status",
+    }),
+    el("ul", { class: "part-list", id: "part-list", "data-testid": "part-list" }),
+  ]);
+
+  const metricsPanel = el("section", { class: "panel" }, [
+    el("div", { class: "panel-head" }, [el("h2", { text: "Derived metrics" })]),
+    el("dl", { class: "metric-grid", id: "metric-grid", "data-testid": "metric-grid" }),
+  ]);
+
+  const validationPanel = el("section", { class: "panel" }, [
+    el("div", { class: "panel-head" }, [
+      el("h2", { text: "Validation" }),
+      el("span", { id: "validation-pill", "data-testid": "validation-pill" }),
+    ]),
+    el("ul", {
+      class: "check-list",
+      id: "geometry-list",
+      "data-testid": "geometry-list",
+    }),
+    el("ul", { class: "issue-list", id: "issue-list", "data-testid": "issue-list" }),
+  ]);
+
+  const cliPanel = el("section", { class: "cli-bar", "data-testid": "cli-bar" }, [
+    el("div", { class: "cli-head" }, [
+      el("h2", { text: "Build command" }),
+      el("label", { class: "out-dir" }, [
+        el("span", { text: "Output dir" }),
+        el("input", {
+          id: "out-dir",
+          "data-testid": "out-dir",
+          type: "text",
+          value: "out",
+          spellcheck: "false",
+        }),
+      ]),
+      el("button", {
+        type: "button",
+        class: "copy-btn",
+        id: "copy-cli",
+        "data-testid": "copy-cli",
+        text: "Copy",
+      }),
+    ]),
+    el("code", { id: "cli-command", "data-testid": "cli-command" }),
+  ]);
+
+  const left = el("div", { class: "col col-controls" }, [paramsPanel]);
+  const centre = el("div", { class: "col col-preview" }, [outlinePanel, bedPanel]);
+  const right = el("div", { class: "col col-status" }, [metricsPanel, validationPanel]);
+  const layout = el("div", { class: "app-grid" }, [left, centre, right]);
+
+  root.append(header, cliPanel, presetPanel, layout);
+
+  const presetGrid = must<HTMLElement>(root, "#preset-grid");
+  for (const preset of PRESETS) {
+    const button = el("button", {
+      type: "button",
+      class: "preset-card",
+      "data-preset": preset.name,
+      "data-testid": `preset-${preset.name}`,
+    });
+    button.append(el("strong", { text: preset.name }));
+    presetGrid.append(button);
+  }
+
+  const paramGroups = must<HTMLElement>(root, "#param-groups");
+  for (const group of PARAM_GROUPS) {
+    const details = el("details", { class: "param-group" });
+    if (group.id === "instrument") {
+      details.open = true;
+    }
+    details.append(el("summary", { text: group.title }));
+    for (const alias of group.aliases) {
+      details.append(buildParamRow(alias));
+    }
+    paramGroups.append(details);
+  }
+
+  const bedControls = must<HTMLElement>(root, "#bed-controls");
+  for (const field of [
+    { id: "bed-width", label: "Width", testid: "bed-width" },
+    { id: "bed-depth", label: "Depth", testid: "bed-depth" },
+    { id: "bed-height", label: "Height", testid: "bed-height" },
+    { id: "bed-margin", label: "Margin", testid: "bed-margin" },
+  ] as const) {
+    const wrap = el("label", { class: "bed-field" }, [
+      el("span", { text: `${field.label} (mm)` }),
+      el("input", {
+        id: field.id,
+        "data-testid": field.testid,
+        type: "number",
+        min: "1",
+        step: "1",
+      }),
+    ]);
+    bedControls.append(wrap);
+  }
+
+  function buildParamRow(alias: string): HTMLElement {
+    const spec = controlSpec(alias);
+    const row = el("div", {
+      class: "param-row",
+      "data-alias": alias,
+      "data-testid": `param-${alias}`,
+    });
+    const top = el("div", { class: "param-top" }, [
+      el("label", { class: "param-name", for: `num-${alias}` }, [
+        el("span", { text: humanAlias(alias) }),
+        el("em", { text: unitLabel(spec.unit) }),
+      ]),
+      el("div", { class: "param-values" }, [
+        el("span", { class: "param-current", id: `cur-${alias}` }),
+        el("span", { class: "param-delta", id: `delta-${alias}` }),
+        el("button", {
+          type: "button",
+          class: "tiny-btn",
+          "data-reset-alias": alias,
+          text: "Reset",
+        }),
+      ]),
+    ]);
+    const slider = el("input", {
+      type: "range",
+      id: `slider-${alias}`,
+      "data-testid": `slider-${alias}`,
+      min: String(spec.sliderMin),
+      max: String(spec.sliderMax),
+      step: String(spec.step),
+    });
+    const number = el("input", {
+      type: "number",
+      id: `num-${alias}`,
+      "data-testid": `num-${alias}`,
+      step: String(spec.step),
+    });
+    const meta = el("p", { class: "param-meta", id: `meta-${alias}` });
+    row.append(top, slider, number, meta);
+    return row;
+  }
+
+  function currentValue(view: SessionView, alias: string): number {
+    const params = view.params ?? view.presetParams;
+    return params[alias as keyof LuteParams];
+  }
+
+  function applyValue(alias: string, raw: number, snap: boolean): void {
+    const spec = controlSpec(alias);
+    const value = spec.integer
+      ? Math.trunc(raw)
+      : snap
+        ? Number((Math.round(raw / spec.step) * spec.step).toFixed(6))
+        : raw;
+    if (!Number.isFinite(value)) {
+      return;
+    }
+    const presetValue = evaluateSession({ ...state, overrides: {} }).presetParams[
+      alias as keyof LuteParams
+    ];
+    state = withOverride(state, alias, value, presetValue);
+    plate = 0;
+    render();
+  }
+
+  function render(): void {
+    const view = evaluateSession(state);
+    const params = view.params;
+
+    must<HTMLElement>(root, "#preset-description").textContent = view.presetDescription;
+    const resetBtn = must<HTMLButtonElement>(root, "#reset-preset");
+    resetBtn.disabled = !view.hasOverrides;
+
+    for (const button of presetGrid.querySelectorAll<HTMLButtonElement>(
+      ".preset-card",
+    )) {
+      const name = button.dataset.preset;
+      button.classList.toggle("is-active", name === state.preset);
+      button.setAttribute("aria-pressed", name === state.preset ? "true" : "false");
+    }
+
+    const headerStatus = must<HTMLElement>(root, "#header-status");
+    const issueCount = view.issues.length;
+    const bedOk = view.printability?.fits === true;
+    headerStatus.replaceChildren(
+      el("span", {
+        class: issueCount === 0 ? "pill ok" : "pill bad",
+        text:
+          issueCount === 0
+            ? "Geometry ready"
+            : `${issueCount} validation issue${issueCount === 1 ? "" : "s"}`,
+      }),
+      el("span", {
+        class: bedOk ? "pill ok" : "pill bad",
+        "data-testid": "header-bed-pill",
+        text: bedOk ? "Bed fit OK" : "Bed overflow",
+      }),
+    );
+
+    for (const group of PARAM_GROUPS) {
+      for (const alias of group.aliases) {
+        const spec = controlSpec(alias);
+        const value = currentValue(view, alias);
+        const presetValue = view.presetParams[alias as keyof LuteParams];
+        const slider = must<HTMLInputElement>(root, `#slider-${alias}`);
+        const number = must<HTMLInputElement>(root, `#num-${alias}`);
+        const min = Math.min(spec.sliderMin, value);
+        const max = Math.max(spec.sliderMax, value);
+        slider.min = String(min);
+        slider.max = String(max);
+        if (document.activeElement !== slider) {
+          slider.value = String(value);
+        }
+        if (document.activeElement !== number) {
+          number.value = spec.integer
+            ? String(Math.trunc(value))
+            : formatParamValue(value, spec.unit);
+        }
+        must<HTMLElement>(root, `#cur-${alias}`).textContent =
+          `${formatParamValue(value, spec.unit)} ${unitLabel(spec.unit)}`;
+        const delta = value - presetValue;
+        const deltaNode = must<HTMLElement>(root, `#delta-${alias}`);
+        const resetAlias = root.querySelector<HTMLButtonElement>(
+          `[data-reset-alias="${alias}"]`,
+        );
+        if (Math.abs(delta) > 1e-12) {
+          deltaNode.textContent = formatDelta(delta, spec.unit);
+          deltaNode.hidden = false;
+          if (resetAlias !== null) {
+            resetAlias.hidden = false;
+          }
+        } else {
+          deltaNode.textContent = "";
+          deltaNode.hidden = true;
+          if (resetAlias !== null) {
+            resetAlias.hidden = true;
+          }
+        }
+        const rangeText =
+          spec.range === undefined
+            ? alias === "courses"
+              ? "whole number 6 to 8"
+              : "no recorded last_ok range"
+            : `tested last_ok ${formatParamValue(spec.range.low, spec.unit)} to ${formatParamValue(spec.range.high, spec.unit)} ${unitLabel(spec.unit)}`;
+        must<HTMLElement>(root, `#meta-${alias}`).textContent =
+          `${spec.note} · ${rangeText}`;
+        const row = must<HTMLElement>(root, `[data-alias="${alias}"]`);
+        const outOfRange =
+          spec.range !== undefined &&
+          (value < spec.range.low || value > spec.range.high);
+        row.classList.toggle("is-override", Math.abs(delta) > 1e-12);
+        row.classList.toggle("is-invalid", outOfRange);
+      }
+    }
+
+    const metricGrid = must<HTMLElement>(root, "#metric-grid");
+    metricGrid.replaceChildren();
+    if (params !== undefined) {
+      for (const metric of DERIVED_METRICS) {
+        const wrap = el("div", { class: "metric" });
+        wrap.append(
+          el("dt", { text: metric.label }),
+          el("dd", {
+            "data-testid": `metric-${metric.key}`,
+            text: formatMm(params[metric.key], 2),
+          }),
+        );
+        metricGrid.append(wrap);
+      }
+    }
+
+    const pill = must<HTMLElement>(root, "#validation-pill");
+    pill.className = view.issues.length === 0 ? "pill ok" : "pill bad";
+    pill.textContent = view.issues.length === 0 ? "Pass" : "Needs attention";
+
+    const geometryList = must<HTMLElement>(root, "#geometry-list");
+    geometryList.replaceChildren();
+    for (const check of view.geometry) {
+      geometryList.append(
+        el("li", {
+          class: check.ok ? "ok" : "bad",
+          "data-testid": `check-${check.name}`,
+          text: `${check.name}: ${check.ok ? "pass" : check.message}`,
+        }),
+      );
+    }
+
+    const issueList = must<HTMLElement>(root, "#issue-list");
+    issueList.replaceChildren();
+    if (view.evaluationError !== undefined) {
+      issueList.append(el("li", { class: "bad", text: view.evaluationError }));
+    }
+    if (view.issues.length === 0 && view.evaluationError === undefined) {
+      issueList.append(
+        el("li", { class: "ok", text: "No validation issues for this override set." }),
+      );
+    }
+    for (const issue of view.issues) {
+      const reason = issue.reason === undefined ? "" : ` — ${issue.reason}`;
+      issueList.append(
+        el("li", {
+          class: "bad",
+          "data-testid": `issue-${issue.code}`,
+          text: `${issue.message}${reason}`,
+        }),
+      );
+    }
+
+    const outlineSvg = must<SVGSVGElement>(root, "#outline-svg");
+    if (params !== undefined) {
+      renderOutline(outlineSvg, params, view.outline);
+    } else {
+      outlineSvg.replaceChildren();
+    }
+
+    const widthInput = must<HTMLInputElement>(root, "#bed-width");
+    const depthInput = must<HTMLInputElement>(root, "#bed-depth");
+    const heightInput = must<HTMLInputElement>(root, "#bed-height");
+    const marginInput = must<HTMLInputElement>(root, "#bed-margin");
+    if (document.activeElement !== widthInput) {
+      widthInput.value = String(state.bed[0]);
+    }
+    if (document.activeElement !== depthInput) {
+      depthInput.value = String(state.bed[1]);
+    }
+    if (document.activeElement !== heightInput) {
+      heightInput.value = String(state.bed[2]);
+    }
+    if (document.activeElement !== marginInput) {
+      marginInput.value = String(state.margin);
+    }
+
+    const layoutView = view.layout;
+    const plates = layoutView?.plates ?? 1;
+    if (plate >= plates) {
+      plate = Math.max(plates - 1, 0);
+    }
+    must<HTMLElement>(root, "#plate-label").textContent =
+      `Plate ${plate + 1} / ${Math.max(plates, 1)}`;
+    const bedSvg = must<SVGSVGElement>(root, "#bed-svg");
+    if (layoutView !== undefined) {
+      renderBed(bedSvg, state.bed, state.margin, layoutView, plate);
+    } else {
+      bedSvg.replaceChildren();
+    }
+
+    const fitStatus = must<HTMLElement>(root, "#bed-fit-status");
+    if (view.printability === undefined) {
+      fitStatus.textContent = "Bed fit unavailable until parameters evaluate.";
+    } else if (view.printability.fits) {
+      fitStatus.textContent = `All estimated parts fit the usable bed (${formatMm(view.printability.usable.x)} × ${formatMm(view.printability.usable.y)} × ${formatMm(view.printability.usable.z)}).`;
+    } else {
+      fitStatus.textContent =
+        view.printability.problems[0] ?? "One or more parts overflow the bed.";
+    }
+
+    const partList = must<HTMLElement>(root, "#part-list");
+    partList.replaceChildren();
+    for (const part of view.printability?.parts ?? []) {
+      const item = el("li", {
+        class: part.fits ? "ok" : "bad",
+        "data-testid": `part-${part.name}`,
+      });
+      item.append(
+        el("strong", { text: part.name }),
+        el("span", {
+          text: `${formatMm(part.width)} × ${formatMm(part.depth)} × ${formatMm(part.height)} · ${part.degrees}°`,
+        }),
+        el("em", { text: part.fits ? "fits" : "overflow" }),
+      );
+      partList.append(item);
+    }
+
+    const outDir = must<HTMLInputElement>(root, "#out-dir");
+    if (document.activeElement !== outDir) {
+      outDir.value = state.outDir;
+    }
+    must<HTMLElement>(root, "#cli-command").textContent = view.command;
+  }
+
+  presetGrid.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>("[data-preset]");
+    const name = button?.dataset.preset;
+    if (name === undefined) {
+      return;
+    }
+    state = withPreset(state, name);
+    plate = 0;
+    render();
+  });
+
+  must<HTMLButtonElement>(root, "#reset-preset").addEventListener("click", () => {
+    state = resetOverrides(state);
+    plate = 0;
+    render();
+  });
+
+  paramGroups.addEventListener("input", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    const row = target.closest<HTMLElement>("[data-alias]");
+    const alias = row?.dataset.alias;
+    if (alias === undefined) {
+      return;
+    }
+    const value = Number(target.value);
+    applyValue(alias, value, target.type === "range");
+  });
+
+  paramGroups.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>("[data-reset-alias]");
+    const alias = button?.dataset.resetAlias;
+    if (alias === undefined) {
+      return;
+    }
+    state = withoutOverride(state, alias);
+    plate = 0;
+    render();
+  });
+
+  function readBed(): void {
+    const width = Number(must<HTMLInputElement>(root, "#bed-width").value);
+    const depth = Number(must<HTMLInputElement>(root, "#bed-depth").value);
+    const height = Number(must<HTMLInputElement>(root, "#bed-height").value);
+    const margin = Number(must<HTMLInputElement>(root, "#bed-margin").value);
+    if (![width, depth, height, margin].every((n) => Number.isFinite(n) && n > 0)) {
+      return;
+    }
+    const bed: BedSize = [width, depth, height];
+    state = { ...state, bed, margin };
+    plate = 0;
+    render();
+  }
+
+  must<HTMLElement>(root, "#bed-controls").addEventListener("input", readBed);
+
+  must<HTMLButtonElement>(root, "#plate-prev").addEventListener("click", () => {
+    const plates = evaluateSession(state).layout?.plates ?? 1;
+    plate = (plate - 1 + plates) % Math.max(plates, 1);
+    render();
+  });
+  must<HTMLButtonElement>(root, "#plate-next").addEventListener("click", () => {
+    const plates = evaluateSession(state).layout?.plates ?? 1;
+    plate = (plate + 1) % Math.max(plates, 1);
+    render();
+  });
+
+  must<HTMLInputElement>(root, "#out-dir").addEventListener("input", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    state = { ...state, outDir: target.value.trim() === "" ? "out" : target.value };
+    render();
+  });
+
+  must<HTMLButtonElement>(root, "#copy-cli").addEventListener("click", () => {
+    const command = must<HTMLElement>(root, "#cli-command").textContent ?? "";
+    const button = must<HTMLButtonElement>(root, "#copy-cli");
+    const done = (): void => {
+      button.textContent = "Copied";
+      button.classList.add("is-copied");
+      if (copyTimer !== undefined) {
+        window.clearTimeout(copyTimer);
+      }
+      copyTimer = window.setTimeout(() => {
+        button.textContent = "Copy";
+        button.classList.remove("is-copied");
+      }, 1600);
+    };
+    if (navigator.clipboard !== undefined) {
+      void navigator.clipboard.writeText(command).then(done, () => {
+        fallbackCopy(command);
+        done();
+      });
+    } else {
+      fallbackCopy(command);
+      done();
+    }
+  });
+
+  render();
+}
+
+function fallbackCopy(text: string): void {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "true");
+  area.style.position = "fixed";
+  area.style.left = "-9999px";
+  document.body.append(area);
+  area.select();
+  document.execCommand("copy");
+  area.remove();
+}
