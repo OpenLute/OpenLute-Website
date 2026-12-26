@@ -1,0 +1,126 @@
+{
+  "presets": {
+    "r7": {
+      "presetId": "r7",
+      "label": "R7 (OL-R1 7-course)",
+      "source": "https://github.com/OpenLute/OpenLute/tree/afac5c4dc11b027f616b689ab6f614332ef391c2/instruments/renaissance/OL-R1/7-course/printable",
+      "license": "CERN-OHL-S-2.0",
+      "zipFile": "r7/R7_all_stls.zip",
+      "zipSizeBytes": 923781,
+      "parts": [
+        {
+          "id": "Neck",
+          "label": "Neck",
+          "partTag": "neck",
+          "file": "r7/R7_Neck.stl",
+          "sizeBytes": 45184
+        },
+        {
+          "id": "Pegbox",
+          "label": "Pegbox",
+          "partTag": "pegbox",
+          "file": "r7/R7_Pegbox.stl",
+          "sizeBytes": 140684
+        },
+        {
+          "id": "Fretboard",
+          "label": "Fretboard",
+          "partTag": "fretboard",
+          "file": "r7/R7_Fretboard.stl",
+          "sizeBytes": 95484
+        },
+        {
+          "id": "Nut",
+          "label": "Nut",
+          "partTag": "nut",
+          "file": "r7/R7_Nut.stl",
+          "sizeBytes": 285284
+        },
+        {
+          "id": "SoundboardBottom",
+          "label": "Soundboard (Bottom)",
+          "partTag": "soundboard",
+          "file": "r7/R7_SoundboardBottom.stl",
+          "sizeBytes": 516784
+        },
+        {
+          "id": "SoundboardTop",
+          "label": "Soundboard (Top)",
+          "partTag": "soundboard",
+          "file": "r7/R7_SoundboardTop.stl",
+          "sizeBytes": 812584
+        },
+        {
+          "id": "BottomBrace1",
+          "label": "Bottom brace 1",
+          "partTag": "soundboard",
+          "file": "r7/R7_BottomBrace1.stl",
+          "sizeBytes": 684
+        },
+        {
+          "id": "BottomBrace2",
+          "label": "Bottom brace 2",
+          "partTag": "soundboard",
+          "file": "r7/R7_BottomBrace2.stl",
+          "sizeBytes": 684
+        },
+        {
+          "id": "BottomBrace3",
+          "label": "Bottom brace 3",
+          "partTag": "soundboard",
+          "file": "r7/R7_BottomBrace3.stl",
+          "sizeBytes": 684
+        },
+        {
+          "id": "BottomBrace4",
+          "label": "Bottom brace 4",
+          "partTag": "soundboard",
+          "file": "r7/R7_BottomBrace4.stl",
+          "sizeBytes": 684
+        },
+        {
+          "id": "TopBrace1",
+          "label": "Top brace 1",
+          "partTag": "soundboard",
+          "file": "r7/R7_TopBrace1.stl",
+          "sizeBytes": 684
+        },
+        {
+          "id": "TopBrace2",
+          "label": "Top brace 2",
+          "partTag": "soundboard",
+          "file": "r7/R7_TopBrace2.stl",
+          "sizeBytes": 684
+        },
+        {
+          "id": "SoundboardConnector",
+          "label": "Soundboard connector",
+          "partTag": "soundboard",
+          "file": "r7/R7_SoundboardConnector.stl",
+          "sizeBytes": 1084
+        },
+        {
+          "id": "BowlBottom",
+          "label": "Bowl (Bottom)",
+          "partTag": "bowl",
+          "file": "r7/R7_BowlBottom.stl",
+          "sizeBytes": 724084
+        },
+        {
+          "id": "BowlTop",
+          "label": "Bowl (Top)",
+          "partTag": "bowl",
+          "file": "r7/R7_BowlTop.stl",
+          "sizeBytes": 466084
+        },
+        {
+          "id": "StrapHandle",
+          "label": "Strap handle",
+          "partTag": "neck",
+          "file": "r7/R7_StrapHandle.stl",
+          "sizeBytes": 44884
+        }
+      ]
+    }
+  }
+}

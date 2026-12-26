@@ -1,0 +1,218 @@
+/**
+ * Baked FreeCAD / OpenLute STL preset packs: manifest fetch, URL helpers,
+ * and exact-preset matching for the CAD viewer / download panel.
+ *
+ * Asset paths are resolved against Vite `BASE_URL` so GitHub Pages
+ * (`/openlute-config-params/`) and local `/` both work.
+ */
+import { canonicalPresetName } from "../engine";
+import type { BodyPartTag } from "../engine";
+
+export const PRESET_IDS = ["r7", "r8", "r6-travel", "r7-travel", "r7-slim"] as const;
+
+export type PresetId = (typeof PRESET_IDS)[number];
+
+export interface PresetPartAsset {
+  readonly id: string;
+  readonly label: string;
+  readonly partTag: BodyPartTag;
+  readonly file: string;
+  readonly sizeBytes: number;
+}
+
+export interface PresetMeshPack {
+  readonly presetId: PresetId;
+  readonly label: string;
+  readonly source: string;
+  readonly license: string;
+  readonly zipFile: string;
+  readonly zipSizeBytes: number;
+  readonly parts: readonly PresetPartAsset[];
+}
+
+export interface PresetMeshManifest {
+  readonly presets: Partial<Record<PresetId, PresetMeshPack>>;
+}
+
+export interface PresetMatchState {
+  readonly preset: string;
+  readonly overrides: Readonly<Record<string, number>>;
+}
+
+const PRESET_ID_SET = new Set<string>(PRESET_IDS);
+
+const BODY_PART_TAGS = new Set<string>([
+  "soundboard",
+  "bowl",
+  "rib",
+  "neck",
+  "fretboard",
+  "nut",
+  "pegbox",
+  "peg",
+  "string",
+  "rose",
+  "bridge",
+  "split",
+]);
+
+let manifestPromise: Promise<PresetMeshManifest> | undefined;
+
+export function isPresetId(value: string): value is PresetId {
+  return PRESET_ID_SET.has(value);
+}
+
+/** Map a session preset name (`R7`, `R6-travel`) onto a manifest id. */
+export function presetIdFromName(name: string): PresetId | undefined {
+  const id = canonicalPresetName(name).toLowerCase();
+  return isPresetId(id) ? id : undefined;
+}
+
+export function viteBaseUrl(): string {
+  return import.meta.env.BASE_URL;
+}
+
+function withTrailingSlash(baseUrl: string): string {
+  return baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+}
+
+/**
+ * Resolve a path under `presets/` against the Vite base URL.
+ * `relativePath` is either `manifest.json` or a pack file such as
+ * `r7/R7_BowlBottom.stl`.
+ */
+export function presetAssetUrl(
+  relativePath: string,
+  baseUrl: string = viteBaseUrl(),
+): string {
+  const trimmed = relativePath.replace(/^\/+/, "");
+  return `${withTrailingSlash(baseUrl)}presets/${trimmed}`;
+}
+
+export function presetManifestUrl(baseUrl: string = viteBaseUrl()): string {
+  return presetAssetUrl("manifest.json", baseUrl);
+}
+
+/**
+ * True when the session is sitting on `presetId` with zero user tweaks, so
+ * the baked FreeCAD STL assembly is a faithful preview of the current build.
+ */
+export function isExactPresetMatch(
+  state: PresetMatchState,
+  presetId: PresetId,
+): boolean {
+  if (presetIdFromName(state.preset) !== presetId) {
+    return false;
+  }
+  return Object.keys(state.overrides).length === 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readString(record: Record<string, unknown>, key: string): string {
+  const value = record[key];
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`preset manifest missing string ${key}`);
+  }
+  return value;
+}
+
+function readNumber(record: Record<string, unknown>, key: string): number {
+  const value = record[key];
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new Error(`preset manifest missing non-negative number ${key}`);
+  }
+  return value;
+}
+
+function parsePart(value: unknown): PresetPartAsset {
+  if (!isRecord(value)) {
+    throw new Error("preset manifest part must be an object");
+  }
+  const partTag = readString(value, "partTag");
+  if (!BODY_PART_TAGS.has(partTag)) {
+    throw new Error(`preset manifest unknown partTag ${partTag}`);
+  }
+  return {
+    id: readString(value, "id"),
+    label: readString(value, "label"),
+    partTag: partTag as BodyPartTag,
+    file: readString(value, "file"),
+    sizeBytes: readNumber(value, "sizeBytes"),
+  };
+}
+
+function parsePack(presetId: PresetId, value: unknown): PresetMeshPack {
+  if (!isRecord(value)) {
+    throw new Error(`preset manifest pack ${presetId} must be an object`);
+  }
+  const packId = readString(value, "presetId");
+  if (packId !== presetId) {
+    throw new Error(
+      `preset manifest pack key ${presetId} does not match presetId ${packId}`,
+    );
+  }
+  const partsRaw = value.parts;
+  if (!Array.isArray(partsRaw) || partsRaw.length === 0) {
+    throw new Error(`preset manifest pack ${presetId} needs a parts array`);
+  }
+  return {
+    presetId,
+    label: readString(value, "label"),
+    source: readString(value, "source"),
+    license: readString(value, "license"),
+    zipFile: readString(value, "zipFile"),
+    zipSizeBytes: readNumber(value, "zipSizeBytes"),
+    parts: partsRaw.map(parsePart),
+  };
+}
+
+export function parsePresetMeshManifest(value: unknown): PresetMeshManifest {
+  if (!isRecord(value) || !isRecord(value.presets)) {
+    throw new Error("preset manifest must contain a presets object");
+  }
+  const presets: Partial<Record<PresetId, PresetMeshPack>> = {};
+  for (const [key, pack] of Object.entries(value.presets)) {
+    if (!isPresetId(key)) {
+      throw new Error(`preset manifest unknown preset id ${key}`);
+    }
+    presets[key] = parsePack(key, pack);
+  }
+  return { presets };
+}
+
+export function bakedPackForPreset(
+  manifest: PresetMeshManifest,
+  presetName: string,
+): PresetMeshPack | undefined {
+  const presetId = presetIdFromName(presetName);
+  if (presetId === undefined) {
+    return undefined;
+  }
+  return manifest.presets[presetId];
+}
+
+export function resetPresetMeshManifestCache(): void {
+  manifestPromise = undefined;
+}
+
+export function fetchPresetMeshManifest(
+  fetchImpl: typeof fetch = fetch,
+  baseUrl: string = viteBaseUrl(),
+): Promise<PresetMeshManifest> {
+  if (manifestPromise === undefined) {
+    const url = presetManifestUrl(baseUrl);
+    manifestPromise = fetchImpl(url).then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`failed to load preset manifest (${response.status})`);
+      }
+      return parsePresetMeshManifest(await response.json());
+    });
+    manifestPromise.catch(() => {
+      manifestPromise = undefined;
+    });
+  }
+  return manifestPromise;
+}

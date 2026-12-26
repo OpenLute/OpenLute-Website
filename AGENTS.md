@@ -20,6 +20,9 @@ Keep this engine faithful to those sources.
   `src/ui/body3d-scene.ts` adapts the pure `LuteBodyMesh` into Three.js groups;
   `src/ui/body3d-view.ts` owns the WebGL renderer. Keep `src/engine/` free of
   Three.js and DOM imports.
+  `src/ui/preset-stl.ts` loads `public/presets/manifest.json`; `src/ui/body3d-stl.ts`
+  assembles baked FreeCAD STL packs. Unmodified baked presets preview those
+  meshes; any slider tweak falls back to the live parametric group.
 - `src/engine/printability.ts` also exports `layoutPrintPlates` for the bed
   previewer. Keep that helper pure and unit-tested.
 

@@ -25,6 +25,7 @@ export interface Body3dCamera {
 export interface Body3dView {
   readonly canvas: HTMLCanvasElement;
   setScene(mesh: LuteBodyMesh | undefined, ghost?: LuteBodyMesh): void;
+  setCadGroup(group: THREE.Group | undefined): void;
   setPreset(preset: CameraPreset): void;
   zoomBy(factor: number): void;
   camera(): Body3dCamera;
@@ -47,6 +48,7 @@ const PRESETS: Record<CameraPreset, Body3dCamera> = {
 };
 
 const FRAME_FILL = 0.8;
+const CAD_FRAME_FILL = 0.78;
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3.2;
 const BACKGROUND = 0x100e0b;
@@ -110,16 +112,32 @@ function framingPoints(mesh: LuteBodyMesh): THREE.Vector3[] {
   return points;
 }
 
-function framingDistance(
-  mesh: LuteBodyMesh | undefined,
+function boxCenter(box: THREE.Box3): THREE.Vector3 {
+  return box.getCenter(new THREE.Vector3());
+}
+
+function boxCorners(box: THREE.Box3): THREE.Vector3[] {
+  const { min, max } = box;
+  return [
+    new THREE.Vector3(min.x, min.y, min.z),
+    new THREE.Vector3(min.x, min.y, max.z),
+    new THREE.Vector3(min.x, max.y, min.z),
+    new THREE.Vector3(min.x, max.y, max.z),
+    new THREE.Vector3(max.x, min.y, min.z),
+    new THREE.Vector3(max.x, min.y, max.z),
+    new THREE.Vector3(max.x, max.y, min.z),
+    new THREE.Vector3(max.x, max.y, max.z),
+  ];
+}
+
+function framingDistanceFromPoints(
+  target: THREE.Vector3,
+  points: readonly THREE.Vector3[],
   yaw: number,
   pitch: number,
   aspect: number,
+  fill: number,
 ): number {
-  if (mesh === undefined) {
-    return 900;
-  }
-  const target = boundsCenter(mesh);
   const dir = eyeDirection(yaw, pitch);
   const eye = target
     .clone()
@@ -137,8 +155,8 @@ function framingDistance(
   const up = new THREE.Vector3().crossVectors(right, forward).normalize();
   let maxX = 1e-6;
   let maxY = 1e-6;
-  for (const corner of framingPoints(mesh)) {
-    const rel = corner.sub(target);
+  for (const corner of points) {
+    const rel = corner.clone().sub(target);
     maxX = Math.max(maxX, Math.abs(rel.dot(right)));
     maxY = Math.max(maxY, Math.abs(rel.dot(up)));
   }
@@ -146,7 +164,42 @@ function framingDistance(
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(aspect, 0.2));
   const distY = maxY / Math.tan(vFov / 2);
   const distX = maxX / Math.tan(hFov / 2);
-  return Math.max(distX, distY, 1) / FRAME_FILL;
+  return Math.max(distX, distY, 1) / fill;
+}
+
+function framingDistance(
+  mesh: LuteBodyMesh | undefined,
+  yaw: number,
+  pitch: number,
+  aspect: number,
+): number {
+  if (mesh === undefined) {
+    return 900;
+  }
+  return framingDistanceFromPoints(
+    boundsCenter(mesh),
+    framingPoints(mesh),
+    yaw,
+    pitch,
+    aspect,
+    FRAME_FILL,
+  );
+}
+
+function framingDistanceForCad(
+  box: THREE.Box3,
+  yaw: number,
+  pitch: number,
+  aspect: number,
+): number {
+  return framingDistanceFromPoints(
+    boxCenter(box),
+    boxCorners(box),
+    yaw,
+    pitch,
+    aspect,
+    CAD_FRAME_FILL,
+  );
 }
 
 function cameraFromPose(
@@ -166,12 +219,14 @@ function applyCanvasChrome(
   canvas: HTMLCanvasElement,
   mesh: LuteBodyMesh | undefined,
   camera: Body3dCamera,
+  renderMode: "stl" | "parametric",
 ): void {
   canvas.dataset.yaw = camera.yaw.toFixed(4);
   canvas.dataset.pitch = camera.pitch.toFixed(4);
   canvas.dataset.zoom = camera.zoom.toFixed(4);
   canvas.dataset.ribCount = String(mesh?.ribCount ?? 0);
   canvas.dataset.bowlDepth = String(mesh?.bowlDepthMm ?? 0);
+  canvas.dataset.renderMode = renderMode;
   if (mesh === undefined) {
     canvas.setAttribute("aria-label", "3D lute view unavailable");
     return;
@@ -200,7 +255,7 @@ function createFallbackView(host: HTMLElement): Body3dView {
     canvas.height = cssHeight;
     canvas.style.width = `${cssWidth}px`;
     canvas.style.height = `${cssHeight}px`;
-    applyCanvasChrome(canvas, mesh, camera);
+    applyCanvasChrome(canvas, mesh, camera, "parametric");
     const ctx = canvas.getContext("2d");
     if (ctx === null) {
       return;
@@ -217,6 +272,9 @@ function createFallbackView(host: HTMLElement): Body3dView {
     canvas,
     setScene(next) {
       mesh = next;
+      paint();
+    },
+    setCadGroup() {
       paint();
     },
     setPreset(preset) {
@@ -303,12 +361,29 @@ export function createBody3dView(host: HTMLElement): Body3dView {
   let mesh: LuteBodyMesh | undefined;
   let luteGroup: THREE.Group | undefined;
   let ghostGroup: THREE.Group | undefined;
+  let cadGroup: THREE.Group | undefined;
+  let cadBounds: THREE.Box3 | undefined;
   let reported: Body3dCamera = { ...DEFAULT_CAMERA };
   let fitDistance = 900;
   let disposed = false;
   let frame = 0;
   let applyingPreset = false;
   let poseLocked = true;
+
+  function showingCad(): boolean {
+    return cadGroup !== undefined;
+  }
+
+  function renderMode(): "stl" | "parametric" {
+    return showingCad() ? "stl" : "parametric";
+  }
+
+  function activeTarget(): THREE.Vector3 {
+    if (cadBounds !== undefined) {
+      return boxCenter(cadBounds);
+    }
+    return boundsCenter(mesh);
+  }
 
   function hostSize(): { width: number; height: number } {
     return {
@@ -327,13 +402,16 @@ export function createBody3dView(host: HTMLElement): Body3dView {
   }
 
   function refreshFitDistance(): void {
-    fitDistance = framingDistance(mesh, reported.yaw, reported.pitch, camera.aspect);
+    fitDistance =
+      cadBounds === undefined
+        ? framingDistance(mesh, reported.yaw, reported.pitch, camera.aspect)
+        : framingDistanceForCad(cadBounds, reported.yaw, reported.pitch, camera.aspect);
     controls.minDistance = fitDistance / MAX_ZOOM;
     controls.maxDistance = fitDistance / MIN_ZOOM;
   }
 
   function placeCamera(pose: Body3dCamera): void {
-    const target = boundsCenter(mesh);
+    const target = activeTarget();
     refreshFitDistance();
     const distance = fitDistance / clamp(pose.zoom, MIN_ZOOM, MAX_ZOOM);
     const dir = eyeDirection(pose.yaw, pose.pitch);
@@ -350,7 +428,29 @@ export function createBody3dView(host: HTMLElement): Body3dView {
   }
 
   function syncChrome(): void {
-    applyCanvasChrome(canvas, mesh, reported);
+    applyCanvasChrome(canvas, mesh, reported, renderMode());
+  }
+
+  function syncCadVisibility(): void {
+    if (luteGroup !== undefined) {
+      luteGroup.visible = !showingCad();
+    }
+    if (cadGroup !== undefined) {
+      cadGroup.visible = true;
+    }
+  }
+
+  function reframeKeepingZoom(): void {
+    refreshFitDistance();
+    const distance = fitDistance / clamp(reported.zoom, MIN_ZOOM, MAX_ZOOM);
+    const offset = camera.position.clone().sub(controls.target);
+    if (offset.lengthSq() > 1e-10) {
+      offset.setLength(distance);
+      camera.position.copy(controls.target).add(offset);
+    } else {
+      placeCamera(reported);
+    }
+    controls.target.copy(activeTarget());
   }
 
   function draw(): void {
@@ -452,16 +552,26 @@ export function createBody3dView(host: HTMLElement): Body3dView {
         ghostGroup,
         nextGhost === undefined ? undefined : buildGhostThreeGroup(nextGhost),
       );
-      refreshFitDistance();
-      const distance = fitDistance / clamp(reported.zoom, MIN_ZOOM, MAX_ZOOM);
-      const offset = camera.position.clone().sub(controls.target);
-      if (offset.lengthSq() > 1e-10) {
-        offset.setLength(distance);
-        camera.position.copy(controls.target).add(offset);
-      } else {
-        placeCamera(reported);
+      syncCadVisibility();
+      reframeKeepingZoom();
+      syncChrome();
+      draw();
+    },
+    setCadGroup(group) {
+      if (cadGroup !== undefined && cadGroup !== group) {
+        scene.remove(cadGroup);
       }
-      controls.target.copy(boundsCenter(mesh));
+      cadGroup = group;
+      cadBounds = undefined;
+      if (group !== undefined) {
+        group.updateMatrixWorld(true);
+        cadBounds = new THREE.Box3().setFromObject(group);
+        if (group.parent !== scene) {
+          scene.add(group);
+        }
+      }
+      syncCadVisibility();
+      reframeKeepingZoom();
       syncChrome();
       draw();
     },
@@ -495,6 +605,9 @@ export function createBody3dView(host: HTMLElement): Body3dView {
       if (ghostGroup !== undefined) {
         scene.remove(ghostGroup);
         disposeObject3D(ghostGroup);
+      }
+      if (cadGroup !== undefined) {
+        scene.remove(cadGroup);
       }
       renderer.dispose();
       canvas.remove();

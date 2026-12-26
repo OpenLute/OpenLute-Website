@@ -7,7 +7,17 @@ import {
   type LuteParams,
 } from "../engine";
 import { renderBed } from "./bed-view";
+import { loadPresetStlGroup } from "./body3d-stl";
 import { createBody3dView, type CameraPreset } from "./body3d-view";
+import {
+  bakedPackForPreset,
+  fetchPresetMeshManifest,
+  isExactPresetMatch,
+  presetAssetUrl,
+  presetIdFromName,
+  type PresetMeshManifest,
+  type PresetMeshPack,
+} from "./preset-stl";
 import {
   PARAM_GROUPS,
   advancedParamAliases,
@@ -94,6 +104,11 @@ export function mountApp(root: HTMLElement): void {
   let advancedOpen = false;
   let compareOpen = false;
   let outlineMode: "2d" | "3d" = "2d";
+  let cadLoadToken = 0;
+  let cadStatus: "loading" | "stl" | "live" = "live";
+  let loadedCadPresetId: string | undefined;
+  let manifest: PresetMeshManifest | undefined;
+  let stlDownloadsOpen = true;
 
   root.replaceChildren();
   root.className = "app-shell";
@@ -210,32 +225,40 @@ export function mountApp(root: HTMLElement): void {
           text: "Clamped cubic B-spline scaled to body length and width, with nut, bridge, rose, neck, and pegbox.",
         }),
       ]),
-      el(
-        "div",
-        {
-          class: "view-toggle",
-          role: "tablist",
-          "aria-label": "Body outline view",
-        },
-        [
-          el("button", {
-            type: "button",
-            class: "view-toggle-btn is-active",
-            id: "outline-mode-2d",
-            "data-testid": "outline-mode-2d",
-            "aria-pressed": "true",
-            text: "2D Outline",
-          }),
-          el("button", {
-            type: "button",
-            class: "view-toggle-btn",
-            id: "outline-mode-3d",
-            "data-testid": "outline-mode-3d",
-            "aria-pressed": "false",
-            text: "3D View",
-          }),
-        ],
-      ),
+      el("div", { class: "outline-head-tools" }, [
+        el("span", {
+          class: "pill cad-status-badge",
+          id: "cad-status-badge",
+          "data-testid": "cad-status-badge",
+          text: "Live Preview",
+        }),
+        el(
+          "div",
+          {
+            class: "view-toggle",
+            role: "tablist",
+            "aria-label": "Body outline view",
+          },
+          [
+            el("button", {
+              type: "button",
+              class: "view-toggle-btn is-active",
+              id: "outline-mode-2d",
+              "data-testid": "outline-mode-2d",
+              "aria-pressed": "true",
+              text: "2D Outline",
+            }),
+            el("button", {
+              type: "button",
+              class: "view-toggle-btn",
+              id: "outline-mode-3d",
+              "data-testid": "outline-mode-3d",
+              "aria-pressed": "false",
+              text: "3D View",
+            }),
+          ],
+        ),
+      ]),
     ]),
     el("div", { class: "svg-frame", id: "outline-2d-frame" }, [
       svgEl({
@@ -311,6 +334,32 @@ export function mountApp(root: HTMLElement): void {
       ],
     ),
   ]);
+
+  const stlToggle = el("button", {
+    type: "button",
+    class: "compare-toggle",
+    id: "stl-downloads-toggle",
+    "data-testid": "stl-downloads-toggle",
+    "aria-expanded": "true",
+    "aria-controls": "stl-downloads-contents",
+  });
+  stlToggle.append(
+    el("span", { class: "compare-chevron", "aria-hidden": "true" }),
+    el("span", { class: "compare-toggle-label", text: "STL Downloads" }),
+  );
+  const stlContents = el("div", {
+    class: "stl-downloads-contents",
+    id: "stl-downloads-contents",
+    "data-testid": "stl-downloads-contents",
+  });
+  const stlPanel = el(
+    "section",
+    {
+      class: "panel stl-downloads-panel is-open",
+      "data-testid": "stl-downloads",
+    },
+    [el("div", { class: "compare-summary" }, [stlToggle]), stlContents],
+  );
 
   const bedPanel = el("section", { class: "panel preview-panel" }, [
     el("div", { class: "panel-head" }, [
@@ -401,11 +450,24 @@ export function mountApp(root: HTMLElement): void {
   ]);
 
   const left = el("div", { class: "col col-controls" }, [paramsPanel]);
-  const centre = el("div", { class: "col col-preview" }, [outlinePanel, bedPanel]);
+  const centre = el("div", { class: "col col-preview" }, [
+    outlinePanel,
+    stlPanel,
+    bedPanel,
+  ]);
   const right = el("div", { class: "col col-status" }, [metricsPanel, validationPanel]);
   const layout = el("div", { class: "app-grid" }, [left, centre, right]);
+  const footer = el("footer", {
+    class: "app-footer",
+    "data-testid": "app-footer",
+  });
+  footer.append(
+    el("p", {
+      text: "Printable STL meshes are from the upstream OpenLute OL-R1 design, licensed CERN-OHL-S-2.0. This configurator is an independent companion and is not an official OpenLute product.",
+    }),
+  );
 
-  root.append(header, cliPanel, presetPanel, comparePanel, layout);
+  root.append(header, cliPanel, presetPanel, comparePanel, layout, footer);
 
   const presetGrid = must<HTMLElement>(root, "#preset-grid");
   for (const preset of PRESETS) {
@@ -804,6 +866,8 @@ export function mountApp(root: HTMLElement): void {
       outlineSvg.replaceChildren();
     }
     renderOutlineMode(view);
+    renderStlDownloads(view);
+    syncCadPreview();
 
     const widthInput = must<HTMLInputElement>(root, "#bed-width");
     const depthInput = must<HTMLInputElement>(root, "#bed-depth");
@@ -1108,6 +1172,152 @@ export function mountApp(root: HTMLElement): void {
 
   const body3d = createBody3dView(must<HTMLElement>(root, "#body3d-stage"));
 
+  function formatBytes(size: number): string {
+    if (size < 1024) {
+      return `${size} B`;
+    }
+    if (size < 1024 * 1024) {
+      const kb = size / 1024;
+      return `${kb >= 10 ? kb.toFixed(0) : kb.toFixed(1)} KB`;
+    }
+    return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function currentBakedPack(): PresetMeshPack | undefined {
+    if (manifest === undefined) {
+      return undefined;
+    }
+    const presetId = presetIdFromName(state.preset);
+    if (presetId === undefined || !isExactPresetMatch(state, presetId)) {
+      return undefined;
+    }
+    return bakedPackForPreset(manifest, state.preset);
+  }
+
+  function renderCadBadge(): void {
+    const badge = must<HTMLElement>(root, "#cad-status-badge");
+    if (cadStatus === "loading") {
+      badge.textContent = "Loading STL…";
+      badge.className = "pill cad-status-badge";
+      return;
+    }
+    if (cadStatus === "stl") {
+      badge.textContent = "CAD STL (16 parts)";
+      badge.className = "pill cad-status-badge ok";
+      return;
+    }
+    badge.textContent = "Live Preview";
+    badge.className = "pill cad-status-badge";
+  }
+
+  function renderStlDownloads(view: SessionView): void {
+    stlPanel.classList.toggle("is-collapsed", !stlDownloadsOpen);
+    stlPanel.classList.toggle("is-open", stlDownloadsOpen);
+    stlToggle.setAttribute("aria-expanded", stlDownloadsOpen ? "true" : "false");
+    stlContents.hidden = !stlDownloadsOpen;
+    stlContents.replaceChildren();
+    if (!stlDownloadsOpen) {
+      return;
+    }
+
+    const pack = currentBakedPack();
+    if (pack !== undefined) {
+      const zipLink = el("a", {
+        class: "stl-zip-link",
+        href: presetAssetUrl(pack.zipFile),
+        download: pack.zipFile.split("/").pop() ?? "stls.zip",
+        "data-testid": "stl-download-zip",
+      });
+      zipLink.textContent = `Download all 16 STLs (.zip) · ${formatBytes(pack.zipSizeBytes)}`;
+      stlContents.append(zipLink);
+
+      const list = el("details", {
+        class: "stl-part-details",
+        "data-testid": "stl-part-list",
+      });
+      list.append(el("summary", { text: "Individual STL files" }));
+      const items = el("ul", { class: "stl-part-list" });
+      for (const part of pack.parts) {
+        const item = el("li", { "data-testid": `stl-part-${part.id}` });
+        const link = el("a", {
+          href: presetAssetUrl(part.file),
+          download: part.file.split("/").pop() ?? `${part.id}.stl`,
+        });
+        link.textContent = `${part.label} · ${formatBytes(part.sizeBytes)}`;
+        item.append(link);
+        items.append(item);
+      }
+      list.append(items);
+      stlContents.append(list);
+      stlContents.append(
+        el("p", {
+          class: "panel-note stl-attribution",
+          "data-testid": "stl-attribution",
+          text: `Meshes from upstream OpenLute OL-R1 (${pack.license}). Independent companion; not an official OpenLute product.`,
+        }),
+      );
+      return;
+    }
+
+    stlContents.append(
+      el("p", {
+        class: "panel-note",
+        "data-testid": "stl-custom-note",
+        text: "Custom or unbaked STL export is coming via headless FreeCAD. Build these exact parameters locally with the CLI command below.",
+      }),
+      el("code", {
+        class: "stl-cli-command",
+        "data-testid": "stl-cli-command",
+        text: view.command,
+      }),
+      el("p", {
+        class: "panel-note stl-attribution",
+        "data-testid": "stl-attribution",
+        text: "Baked R7 meshes are from upstream OpenLute OL-R1 (CERN-OHL-S-2.0). Independent companion; not an official OpenLute product.",
+      }),
+    );
+  }
+
+  function syncCadPreview(): void {
+    const token = ++cadLoadToken;
+    const pack = currentBakedPack();
+    if (pack === undefined) {
+      cadStatus = "live";
+      loadedCadPresetId = undefined;
+      body3d.setCadGroup(undefined);
+      renderCadBadge();
+      return;
+    }
+    if (cadStatus === "stl" && loadedCadPresetId === pack.presetId) {
+      renderCadBadge();
+      return;
+    }
+    cadStatus = "loading";
+    renderCadBadge();
+    void loadPresetStlGroup(pack).then(
+      (group) => {
+        if (token !== cadLoadToken) {
+          return;
+        }
+        cadStatus = "stl";
+        loadedCadPresetId = pack.presetId;
+        body3d.setCadGroup(group);
+        renderCadBadge();
+        if (outlineMode === "3d") {
+          body3d.render();
+        }
+      },
+      () => {
+        if (token !== cadLoadToken) {
+          return;
+        }
+        cadStatus = "live";
+        body3d.setCadGroup(undefined);
+        renderCadBadge();
+      },
+    );
+  }
+
   function renderOutlineMode(view: SessionView): void {
     const twoD = outlineMode === "2d";
     must<HTMLElement>(root, "#outline-2d-frame").hidden = !twoD;
@@ -1204,6 +1414,10 @@ export function mountApp(root: HTMLElement): void {
   });
   must<HTMLButtonElement>(root, "#outline-mode-3d").addEventListener("click", () => {
     outlineMode = "3d";
+    render();
+  });
+  stlToggle.addEventListener("click", () => {
+    stlDownloadsOpen = !stlDownloadsOpen;
     render();
   });
   must<HTMLElement>(root, "#body3d-frame").addEventListener("click", (event) => {
@@ -1413,6 +1627,17 @@ export function mountApp(root: HTMLElement): void {
       done();
     }
   });
+
+  void fetchPresetMeshManifest().then(
+    (loaded) => {
+      manifest = loaded;
+      render();
+    },
+    () => {
+      manifest = { presets: {} };
+      render();
+    },
+  );
 
   render();
 }

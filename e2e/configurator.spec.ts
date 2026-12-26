@@ -726,6 +726,7 @@ async function canvasPaintedPixels(
 test("3D view orbits, applies camera presets, and follows parameter changes", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on("console", (msg) => {
@@ -753,6 +754,10 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   await expect(canvas).toBeVisible();
   await canvas.scrollIntoViewIfNeeded();
   await expect(page.getByTestId("outline-svg")).toBeHidden();
+  await expect(canvas).toHaveAttribute("data-render-mode", "stl", {
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("cad-status-badge")).toHaveText("CAD STL (16 parts)");
   await expect.poll(async () => canvasPaintedPixels(canvas)).toBeGreaterThan(800);
   await expect(canvas).toHaveAttribute("data-rib-count", "11");
 
@@ -826,6 +831,8 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
 
   await page.getByTestId("preset-R6-travel").click();
   await expect(page.getByTestId("cli-command")).toContainText("R6-travel");
+  await expect(canvas).toHaveAttribute("data-render-mode", "parametric");
+  await expect(page.getByTestId("cad-status-badge")).toHaveText("Live Preview");
   await expect(canvas).toHaveAttribute("data-rib-count", "9");
   await expect.poll(async () => canvasPaintedPixels(canvas)).toBeGreaterThan(800);
 
@@ -847,6 +854,104 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   await page.getByTestId("outline-mode-2d").click();
   await expect(page.getByTestId("outline-svg")).toBeVisible();
   await expect(page.getByTestId("body3d-canvas")).toBeHidden();
+
+  expect(pageErrors, pageErrors.join("\n")).toEqual([]);
+  expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+});
+
+test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page }) => {
+  test.setTimeout(90_000);
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto("/");
+  await expect(page.getByTestId("stl-downloads")).toBeVisible();
+  await expect(page.getByTestId("stl-download-zip")).toHaveAttribute(
+    "href",
+    /presets\/r7\/R7_all_stls\.zip$/,
+  );
+  await expect(page.getByTestId("stl-download-zip")).toContainText(
+    "Download all 16 STLs (.zip)",
+  );
+  await page.getByTestId("stl-part-list").locator("summary").click();
+  await expect(page.getByTestId("stl-part-BowlBottom")).toBeVisible();
+  await expect(page.getByTestId("stl-part-StrapHandle")).toBeVisible();
+  await expect(page.getByTestId("stl-attribution")).toContainText("CERN-OHL-S-2.0");
+  await expect(page.getByTestId("app-footer")).toContainText("CERN-OHL-S-2.0");
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await page.getByTestId("stl-downloads").screenshot({
+    path: "/opt/cursor/artifacts/stl_downloads_panel.png",
+  });
+
+  await page.getByTestId("outline-mode-3d").click();
+  const canvas = page.getByTestId("body3d-canvas");
+  await expect(canvas).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toHaveAttribute("data-render-mode", "stl", {
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("cad-status-badge")).toHaveText("CAD STL (16 parts)");
+  await expect.poll(async () => canvasPaintedPixels(canvas)).toBeGreaterThan(800);
+
+  await page.getByTestId("camera-preset-three-quarter").click();
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/r7_stl_three_quarter.png",
+  });
+  await page.getByTestId("camera-preset-top").click();
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/r7_stl_top.png",
+  });
+  await page.getByTestId("camera-preset-side").click();
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/r7_stl_side.png",
+  });
+  await page.getByTestId("camera-preset-back").click();
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/r7_stl_back.png",
+  });
+
+  await page.getByTestId("camera-preset-side").click();
+  for (let i = 0; i < 5; i += 1) {
+    await page.getByTestId("body3d-zoom-in").click();
+  }
+  const closeBox = await canvas.boundingBox();
+  if (closeBox !== null) {
+    const cx = closeBox.x + closeBox.width / 2;
+    const cy = closeBox.y + closeBox.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(cx - 160, cy + 10, { steps: 12 });
+    await page.mouse.up({ button: "right" });
+  }
+  await canvas.screenshot({
+    path: "/opt/cursor/artifacts/r7_stl_bowl_neck_pegbox_closeup.png",
+  });
+
+  await page.getByTestId("camera-preset-reset").click();
+  await page.getByTestId("slider-body_width").fill("280");
+  await page.getByTestId("slider-body_width").dispatchEvent("input");
+  await expect(canvas).toHaveAttribute("data-render-mode", "parametric");
+  await expect(page.getByTestId("cad-status-badge")).toHaveText("Live Preview");
+  await expect(page.getByTestId("stl-custom-note")).toContainText("headless FreeCAD");
+  await expect(page.getByTestId("stl-cli-command")).toContainText(
+    "--set body_width=280",
+  );
+  await expect(page.getByTestId("stl-download-zip")).toHaveCount(0);
+
+  await page.getByTestId("reset-preset").click();
+  await expect(canvas).toHaveAttribute("data-render-mode", "stl", {
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("cad-status-badge")).toHaveText("CAD STL (16 parts)");
+  await expect(page.getByTestId("stl-download-zip")).toBeVisible();
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);

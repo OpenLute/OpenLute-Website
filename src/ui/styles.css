@@ -145,6 +145,17 @@ h2 {
   min-width: 0;
 }
 
+.outline-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.cad-status-badge {
+  white-space: nowrap;
+}
+
 .view-toggle {
   display: inline-flex;
   padding: 3px;
@@ -624,6 +635,82 @@ h2 {
   margin: 0;
 }
 
+.stl-downloads-panel.is-collapsed {
+  padding: 10px 16px;
+}
+
+.stl-downloads-contents[hidden] {
+  display: none;
+}
+
+.stl-zip-link {
+  display: inline-flex;
+  align-items: center;
+  margin: 4px 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(215, 164, 90, 0.16);
+  color: var(--brass-2);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.stl-zip-link:hover,
+.stl-zip-link:focus-visible {
+  background: rgba(215, 164, 90, 0.28);
+}
+
+.stl-part-details {
+  margin: 0 0 10px;
+}
+
+.stl-part-details summary {
+  cursor: pointer;
+  color: var(--brass-2);
+  font-weight: 650;
+}
+
+.stl-part-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.stl-part-list a {
+  color: var(--ink);
+}
+
+.stl-cli-command {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #100e0b;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  color: var(--brass-2);
+  margin: 8px 0;
+}
+
+.stl-attribution,
+.app-footer {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-footer {
+  margin-top: 22px;
+}
+
+.app-footer p {
+  margin: 0;
+}
+
 .body-outline {
   fill: url(#wood-fill);
   stroke: #f0d7b0;
@@ -909,7 +996,8 @@ h2 {
     align-items: stretch;
   }
 
-  .compare-summary {
+  .compare-summary,
+  .outline-head-tools {
     flex-wrap: wrap;
   }
 
