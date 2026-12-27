@@ -101,11 +101,9 @@ describe("preset STL manifest helpers", () => {
     expect(presetAssetUrl("r7/R7_BowlBottom.stl", "/")).toBe(
       "/presets/r7/R7_BowlBottom.stl",
     );
-    expect(presetManifestUrl("/openlute-config-params/")).toBe(
-      "/openlute-config-params/presets/manifest.json",
-    );
-    expect(presetAssetUrl("r7/R7_all_stls.zip", "/openlute-config-params")).toBe(
-      "/openlute-config-params/presets/r7/R7_all_stls.zip",
+    expect(presetManifestUrl("/subpath/")).toBe("/subpath/presets/manifest.json");
+    expect(presetAssetUrl("r7/R7_all_stls.zip", "/subpath")).toBe(
+      "/subpath/presets/r7/R7_all_stls.zip",
     );
   });
 

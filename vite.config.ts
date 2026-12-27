@@ -1,8 +1,7 @@
 import { defineConfig } from "vitest/config";
 
-const base =
-  process.env.VITE_BASE_PATH ??
-  (process.env.GITHUB_PAGES === "true" ? "/openlute-config-params/" : "/");
+// The site is served from the root of openlute.com (see public/CNAME).
+const base = process.env.VITE_BASE_PATH ?? "/";
 
 export default defineConfig({
   base,

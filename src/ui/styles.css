@@ -688,6 +688,11 @@ h2 {
   margin: 0;
 }
 
+.stl-attribution a,
+.app-footer a {
+  color: var(--brass-2);
+}
+
 .body-outline {
   fill: url(#wood-fill);
   stroke: #f0d7b0;

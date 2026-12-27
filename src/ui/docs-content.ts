@@ -8,7 +8,11 @@ export const OPENLUTE_REPO_URL = "https://github.com/OpenLute/OpenLute";
 const BLOB_URL = `${OPENLUTE_REPO_URL}/blob/main/`;
 const OL_R1_PATH = "instruments/renaissance/OL-R1/7-course/";
 export const OL_R1_SOURCE_URL = `${OPENLUTE_REPO_URL}/tree/main/${OL_R1_PATH}`;
+/** CERN-OHL-S-2.0: hardware designs, STLs, and build documentation. */
 export const OPENLUTE_LICENSE_URL = `${BLOB_URL}LICENSE`;
+/** MIT: the source code of this web app. */
+export const SITE_LICENSE_URL =
+  "https://github.com/OpenLute/openlute.com/blob/main/LICENSE";
 
 /** Our own correction, shown after the upstream list that contains `afterItem`. */
 export interface DocNote {

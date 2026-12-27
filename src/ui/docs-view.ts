@@ -8,12 +8,8 @@ import {
   resolveDocLink,
   type DocPage,
 } from "./docs-content";
-import { el } from "./dom";
+import { el, externalLink } from "./dom";
 import { parseMarkdown, type MarkdownBlock, type MarkdownInline } from "./markdown";
-
-function externalLink(href: string, children: Array<Node | string>): HTMLAnchorElement {
-  return el("a", { href, target: "_blank", rel: "noopener noreferrer" }, children);
-}
 
 function renderInline(nodes: readonly MarkdownInline[], page: DocPage): Node[] {
   return nodes.map((node) => {
@@ -117,7 +113,7 @@ function renderAttribution(): HTMLElement {
       ".",
     ]),
     el("p", {
-      text: "The OpenLute name and branding are not granted by the hardware licence. These documents describe the 7-course OL-R1 (preset R7); non-R7 presets and custom parameters are OL-R1-derived variants, so quoted dimensions and hardware may not match them.",
+      text: "These documents describe the official 7-course OL-R1 design (preset R7); non-R7 presets and custom parameters are OL-R1-derived variants, so quoted dimensions and hardware may not match them.",
     }),
   ]);
 }

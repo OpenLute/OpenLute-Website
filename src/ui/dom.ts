@@ -18,3 +18,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   }
   return node;
 }
+
+/** Link that opens in a new tab without exposing the opener. */
+export function externalLink(
+  href: string,
+  children: Array<Node | string>,
+): HTMLAnchorElement {
+  return el("a", { href, target: "_blank", rel: "noopener noreferrer" }, children);
+}

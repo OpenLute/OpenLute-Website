@@ -47,9 +47,7 @@ describe("bundled OpenLute docs", () => {
       expect(local).toBeDefined();
       expect(existsSync(`public/docs/${local?.file ?? ""}`)).toBe(true);
     }
-    expect(docsAssetUrl("a.jpg", "/openlute-config-params/")).toBe(
-      "/openlute-config-params/docs/a.jpg",
-    );
+    expect(docsAssetUrl("a.jpg", "/subpath/")).toBe("/subpath/docs/a.jpg");
   });
 
   it("resolves relative links upstream and rejects unsafe schemes", () => {

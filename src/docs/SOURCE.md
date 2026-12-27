@@ -4,7 +4,6 @@ The Markdown files in `ol-r1/` and `public/docs/soundboard_braces.jpg` are
 unmodified copies from [OpenLute/OpenLute](https://github.com/OpenLute/OpenLute)
 (`main`, retrieved 2026-12-27), licensed
 [CERN-OHL-S-2.0](https://github.com/OpenLute/OpenLute/blob/main/LICENSE).
-The OpenLute name and branding are not granted by that licence.
 
 | Local file                          | Upstream path                                                                    |
 | ----------------------------------- | -------------------------------------------------------------------------------- |
