@@ -917,7 +917,7 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
   );
   await expect(footer.getByRole("link", { name: "MIT License" })).toHaveAttribute(
     "href",
-    "https://github.com/OpenLute/openlute.com/blob/main/LICENSE",
+    "https://github.com/OpenLute/OpenLute-Website/blob/main/LICENSE",
   );
   await expect(footer.getByRole("link", { name: "CERN-OHL-S-2.0" })).toHaveAttribute(
     "href",

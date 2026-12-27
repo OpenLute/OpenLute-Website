@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Guide for Cloud Agents working in `openlute-config-params`.
+Guide for Cloud Agents working in
+[OpenLute/OpenLute-Website](https://github.com/OpenLute/OpenLute-Website).
 
 ## What this repo is
 
