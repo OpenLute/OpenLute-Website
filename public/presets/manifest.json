@@ -6,49 +6,49 @@
       "source": "https://github.com/OpenLute/OpenLute/tree/afac5c4dc11b027f616b689ab6f614332ef391c2/instruments/renaissance/OL-R1/7-course/printable",
       "license": "CERN-OHL-S-2.0",
       "zipFile": "r7/R7_all_stls.zip",
-      "zipSizeBytes": 923781,
+      "zipSizeBytes": 1479232,
       "parts": [
         {
           "id": "Neck",
           "label": "Neck",
           "partTag": "neck",
           "file": "r7/R7_Neck.stl",
-          "sizeBytes": 45184
+          "sizeBytes": 282484
         },
         {
           "id": "Pegbox",
           "label": "Pegbox",
           "partTag": "pegbox",
           "file": "r7/R7_Pegbox.stl",
-          "sizeBytes": 140684
+          "sizeBytes": 229884
         },
         {
           "id": "Fretboard",
           "label": "Fretboard",
           "partTag": "fretboard",
           "file": "r7/R7_Fretboard.stl",
-          "sizeBytes": 95484
+          "sizeBytes": 13684
         },
         {
           "id": "Nut",
           "label": "Nut",
           "partTag": "nut",
           "file": "r7/R7_Nut.stl",
-          "sizeBytes": 285284
+          "sizeBytes": 97284
         },
         {
           "id": "SoundboardBottom",
           "label": "Soundboard (Bottom)",
           "partTag": "soundboard",
           "file": "r7/R7_SoundboardBottom.stl",
-          "sizeBytes": 516784
+          "sizeBytes": 290584
         },
         {
           "id": "SoundboardTop",
           "label": "Soundboard (Top)",
           "partTag": "soundboard",
           "file": "r7/R7_SoundboardTop.stl",
-          "sizeBytes": 812584
+          "sizeBytes": 1560684
         },
         {
           "id": "BottomBrace1",
@@ -104,21 +104,21 @@
           "label": "Bowl (Bottom)",
           "partTag": "bowl",
           "file": "r7/R7_BowlBottom.stl",
-          "sizeBytes": 724084
+          "sizeBytes": 928184
         },
         {
           "id": "BowlTop",
           "label": "Bowl (Top)",
           "partTag": "bowl",
           "file": "r7/R7_BowlTop.stl",
-          "sizeBytes": 466084
+          "sizeBytes": 575284
         },
         {
           "id": "StrapHandle",
           "label": "Strap handle",
           "partTag": "neck",
           "file": "r7/R7_StrapHandle.stl",
-          "sizeBytes": 44884
+          "sizeBytes": 37484
         }
       ]
     },

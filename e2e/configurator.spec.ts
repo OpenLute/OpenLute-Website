@@ -889,9 +889,22 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
   await expect(page.getByTestId("stl-download-zip")).toContainText(
     "Download all 16 STLs (.zip)",
   );
+  const zipHref = await page.getByTestId("stl-download-zip").getAttribute("href");
+  expect(zipHref).toBeTruthy();
+  await expectWorkingDownload(page, zipHref ?? "");
+  const zipResponse = await page.request.get(zipHref ?? "");
+  expect((await zipResponse.body()).byteLength).toBe(1_479_232);
   await page.getByTestId("stl-part-list").locator("summary").click();
   await expect(page.getByTestId("stl-part-BowlBottom")).toBeVisible();
   await expect(page.getByTestId("stl-part-StrapHandle")).toBeVisible();
+  const bowlHref = await page
+    .getByTestId("stl-part-BowlBottom")
+    .locator("a")
+    .getAttribute("href");
+  expect(bowlHref).toMatch(/presets\/r7\/R7_BowlBottom\.stl$/);
+  await expectWorkingDownload(page, bowlHref ?? "");
+  const bowlResponse = await page.request.get(bowlHref ?? "");
+  expect((await bowlResponse.body()).byteLength).toBe(928_184);
   await expect(page.getByTestId("stl-attribution")).toContainText("CERN-OHL-S-2.0");
   await expect(page.getByTestId("app-footer")).toContainText("CERN-OHL-S-2.0");
   mkdirSync("/opt/cursor/artifacts", { recursive: true });

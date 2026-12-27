@@ -138,6 +138,13 @@ describe("FreeCAD STL assembly", () => {
     }
   });
 
+  it("pins the R7 0.1 mm pack to the baked FreeCAD byte totals", () => {
+    const pack = r7Pack();
+    expect(pack.zipFile).toBe("r7/R7_all_stls.zip");
+    expect(pack.zipSizeBytes).toBe(1_479_232);
+    expect(pack.parts.reduce((sum, part) => sum + part.sizeBytes, 0)).toBe(4_020_744);
+  });
+
   it.each(["r7", "r8", "r6-travel", "r7-travel", "r7-slim"] as const)(
     "loads the real 16-part %s pack and lands the bowl in −Z",
     async (presetId) => {
