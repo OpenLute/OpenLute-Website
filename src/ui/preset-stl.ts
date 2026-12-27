@@ -2,8 +2,8 @@
  * Baked FreeCAD / OpenLute STL preset packs: manifest fetch, URL helpers,
  * and exact-preset matching for the CAD viewer / download panel.
  *
- * Asset paths are resolved against Vite `BASE_URL` so GitHub Pages
- * (`/openlute-config-params/`) and local `/` both work.
+ * Asset paths are resolved against Vite `BASE_URL` (`/` on
+ * openlute.com), so a `VITE_BASE_PATH` subpath build also works.
  */
 import { canonicalPresetName } from "../engine";
 import type { BodyPartTag } from "../engine";

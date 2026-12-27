@@ -1,14 +1,17 @@
-# openlute-config-params
+# openlute.com
 
-Live configurator: [https://banto-man.github.io/openlute-config-params/](https://banto-man.github.io/openlute-config-params/)
+Live site: [https://openlute.com/](https://openlute.com/)
 
-Browser-based parameter configurator and 3D print-bed previewer for parametric,
-3D-printable lute builds.
+The official OpenLute website: a browser-based parameter configurator and 3D
+print-bed previewer for parametric, 3D-printable lute builds.
 
-This repository is the web companion to the OpenLute OL-R1 Renaissance lute
-(upstream: [OpenLute/OpenLute](https://github.com/OpenLute/OpenLute),
-CERN-OHL-S-2.0). Parameter formulas, presets, tested limits, the body outline,
-and the `openlute.build` CLI come from Matt's `openlute-freecad` reconstruction.
+The hardware project lives in
+[OpenLute/OpenLute](https://github.com/OpenLute/OpenLute). Its official design is
+the 7-course OL-R1 Renaissance lute (preset `R7`); `R8`, `R6-travel`,
+`R7-travel`, and `R7-slim` are additional parametric variants derived from it.
+
+Parameter formulas, presets, tested limits, the body outline, and the
+`openlute.build` CLI come from Matt's `openlute-freecad` reconstruction.
 
 ## Status
 
@@ -72,6 +75,10 @@ npm run dev
 
 See [AGENTS.md](AGENTS.md) for architecture and invariants.
 
+GitHub Pages serves the build from the root of `openlute.com`
+([public/CNAME](public/CNAME)), so the Vite base path is `/`. Set
+`VITE_BASE_PATH` to build for a subpath instead.
+
 ## Security and hygiene
 
 This is a public repository. Never commit secrets, tokens, credentials, private
@@ -80,6 +87,11 @@ and use `.env.example` only for non-secret configuration templates.
 
 ## Licence
 
-The OpenLute design this project configures is CERN-OHL-S-2.0. See the upstream
-repository for licence and attribution. The OpenLute name and branding are not
-granted by that licence.
+This repository is dual-licensed by content:
+
+- **Web application source code** is licensed under the [MIT License](LICENSE).
+- **Lute hardware designs, STLs, and build documentation** remain licensed under
+  [CERN-OHL-S-2.0](https://github.com/OpenLute/OpenLute/blob/main/LICENSE), as in
+  [OpenLute/OpenLute](https://github.com/OpenLute/OpenLute). Here that covers
+  `public/presets/`, `public/docs/`, and `src/docs/ol-r1/`; the MIT License does
+  not apply to them.

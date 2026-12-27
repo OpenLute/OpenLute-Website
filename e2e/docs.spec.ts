@@ -80,7 +80,7 @@ test("Build Guide & Docs renders the bundled OL-R1 documents", async ({
 
   const attribution = page.getByTestId("docs-attribution");
   await expect(attribution).toContainText("CERN-OHL-S-2.0");
-  await expect(attribution).toContainText("name and branding are not granted");
+  await expect(attribution).toContainText("official 7-course OL-R1 design (preset R7)");
   await expect(attribution).toContainText("OL-R1-derived variants");
   await expect(
     attribution.getByRole("link", { name: "OpenLute/OpenLute" }),

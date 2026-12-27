@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Guide for Cloud Agents working in `openlute-config-params`.
+Guide for Cloud Agents working in
+[OpenLute/OpenLute-Website](https://github.com/OpenLute/OpenLute-Website).
 
 ## What this repo is
 
@@ -72,6 +73,12 @@ gitleaks.
   split warning.
 - Courses are a whole number from 6 to 8. Overrides may only set `param` and
   `build` rows.
+- The site is served from the root of `openlute.com` (`public/CNAME`, Vite base
+  `/`). Resolve asset URLs through the helpers in `src/ui/preset-stl.ts` and
+  `src/ui/docs-content.ts`.
+- App code is MIT (`LICENSE`); hardware designs, STLs, and build docs stay
+  CERN-OHL-S-2.0. Keep both stated in the README and site footer. Only OL-R1
+  (`R7`) is the official design; the other presets are parametric variants.
 - No secrets in this public repo. Do not commit tokens, `.env` files, or private
   keys.
 - PR-only workflow: branch from `main`, open a pull request, do not push directly

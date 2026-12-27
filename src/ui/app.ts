@@ -25,8 +25,13 @@ import {
   countModifiedAdvanced,
   isCoreGroup,
 } from "./catalog";
+import {
+  OPENLUTE_LICENSE_URL,
+  OPENLUTE_REPO_URL,
+  SITE_LICENSE_URL,
+} from "./docs-content";
 import { createDocsPanel } from "./docs-view";
-import { el } from "./dom";
+import { el, externalLink } from "./dom";
 import {
   formatDelta,
   formatMm,
@@ -76,6 +81,18 @@ function must<T extends Element>(root: ParentNode, selector: string): T {
     throw new Error(`missing ${selector}`);
   }
   return node as T;
+}
+
+function stlAttribution(description: string): HTMLElement {
+  return el(
+    "p",
+    { class: "panel-note stl-attribution", "data-testid": "stl-attribution" },
+    [
+      `${description}, licensed `,
+      externalLink(OPENLUTE_LICENSE_URL, ["CERN-OHL-S-2.0"]),
+      ".",
+    ],
+  );
 }
 
 export function mountApp(root: HTMLElement): void {
@@ -420,9 +437,15 @@ export function mountApp(root: HTMLElement): void {
     "data-testid": "app-footer",
   });
   footer.append(
-    el("p", {
-      text: "Printable STL meshes are from the upstream OpenLute OL-R1 design, licensed CERN-OHL-S-2.0. This configurator is an independent companion and is not an official OpenLute product.",
-    }),
+    el("p", {}, [
+      "openlute.com is the official website of the ",
+      externalLink(OPENLUTE_REPO_URL, ["OpenLute"]),
+      " project. The web app code is licensed under the ",
+      externalLink(SITE_LICENSE_URL, ["MIT License"]),
+      "; the lute hardware designs, STLs, and build documentation are licensed under ",
+      externalLink(OPENLUTE_LICENSE_URL, ["CERN-OHL-S-2.0"]),
+      ".",
+    ]),
   );
 
   root.append(header, presetPanel, comparePanel, docsPanel, layout, footer);
@@ -1202,11 +1225,11 @@ export function mountApp(root: HTMLElement): void {
       list.append(items);
       stlContents.append(list);
       stlContents.append(
-        el("p", {
-          class: "panel-note stl-attribution",
-          "data-testid": "stl-attribution",
-          text: `Meshes from upstream OpenLute OL-R1 (${pack.license}). Independent companion; not an official OpenLute product.`,
-        }),
+        stlAttribution(
+          pack.presetId === "r7"
+            ? "Meshes of the official OpenLute OL-R1 (R7) design"
+            : `Meshes of ${pack.label}, a parametric variant of the official OpenLute OL-R1 (R7) design`,
+        ),
       );
       return;
     }
@@ -1217,11 +1240,9 @@ export function mountApp(root: HTMLElement): void {
         "data-testid": "stl-custom-note",
         text: "Custom or unbaked STL export is coming via headless FreeCAD.",
       }),
-      el("p", {
-        class: "panel-note stl-attribution",
-        "data-testid": "stl-attribution",
-        text: "Baked preset meshes are from the OpenLute OL-R1 design (CERN-OHL-S-2.0). Independent companion; not an official OpenLute product.",
-      }),
+      stlAttribution(
+        "Baked preset meshes cover the official OpenLute OL-R1 (R7) design and its parametric variants",
+      ),
     );
   }
 

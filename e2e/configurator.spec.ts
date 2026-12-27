@@ -906,7 +906,26 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
   const bowlResponse = await page.request.get(bowlHref ?? "");
   expect((await bowlResponse.body()).byteLength).toBe(928_184);
   await expect(page.getByTestId("stl-attribution")).toContainText("CERN-OHL-S-2.0");
-  await expect(page.getByTestId("app-footer")).toContainText("CERN-OHL-S-2.0");
+  await expect(page.getByTestId("stl-attribution")).toContainText(
+    "official OpenLute OL-R1 (R7) design",
+  );
+  const footer = page.getByTestId("app-footer");
+  await expect(footer).toContainText("official website of the OpenLute project");
+  await expect(footer.getByRole("link", { name: "OpenLute" })).toHaveAttribute(
+    "href",
+    "https://github.com/OpenLute/OpenLute",
+  );
+  await expect(footer.getByRole("link", { name: "MIT License" })).toHaveAttribute(
+    "href",
+    "https://github.com/OpenLute/OpenLute-Website/blob/main/LICENSE",
+  );
+  await expect(footer.getByRole("link", { name: "CERN-OHL-S-2.0" })).toHaveAttribute(
+    "href",
+    "https://github.com/OpenLute/OpenLute/blob/main/LICENSE",
+  );
+  await expect(page.locator("body")).not.toContainText(
+    /not an official|independent companion|not granted/i,
+  );
   mkdirSync("/opt/cursor/artifacts", { recursive: true });
   await page.getByTestId("stl-downloads").screenshot({
     path: "/opt/cursor/artifacts/stl_downloads_panel.png",
@@ -1059,6 +1078,9 @@ test("baked CAD STL presets preview, download, and fall back after a tweak", asy
     expect(bowlHref).toMatch(new RegExp(`${baked.bowl.replaceAll("/", "\\/")}$`));
     await expectWorkingDownload(page, bowlHref ?? "");
     await expect(page.getByTestId("stl-attribution")).toContainText("CERN-OHL-S-2.0");
+    await expect(page.getByTestId("stl-attribution")).toContainText(
+      "a parametric variant of the official OpenLute OL-R1 (R7) design",
+    );
 
     await expect(canvas).toHaveAttribute("data-render-mode", "stl", {
       timeout: 45_000,
