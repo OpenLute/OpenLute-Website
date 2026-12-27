@@ -72,7 +72,7 @@ export function viteBaseUrl(): string {
   return import.meta.env.BASE_URL;
 }
 
-function withTrailingSlash(baseUrl: string): string {
+export function withTrailingSlash(baseUrl: string): string {
   return baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
 }
 

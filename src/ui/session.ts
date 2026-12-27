@@ -11,7 +11,6 @@ import {
   checkPrintability,
   compareConfigurations,
   computeParams,
-  generateBuildCommand,
   layoutPrintPlates,
   resolvePreset,
   sampleOutline,
@@ -32,7 +31,6 @@ export interface SessionState {
   readonly overrides: ParamOverrides;
   readonly bed: BedSize;
   readonly margin: number;
-  readonly outDir: string;
   readonly compareEnabled: boolean;
   readonly comparePreset: string;
 }
@@ -53,7 +51,6 @@ export interface SessionView {
   readonly printability: PrintabilityReport | undefined;
   readonly layout: PrintPlateLayout | undefined;
   readonly outline: readonly OutlinePoint[];
-  readonly command: string;
   readonly hasOverrides: boolean;
   readonly evaluationError: string | undefined;
   readonly split: CentrelineSplitAnalysis | undefined;
@@ -62,7 +59,6 @@ export interface SessionView {
   readonly compareOutline: readonly OutlinePoint[];
 }
 
-export const DEFAULT_OUT_DIR = "out";
 export const OUTLINE_SAMPLES = 96;
 
 export function defaultSession(): SessionState {
@@ -71,7 +67,6 @@ export function defaultSession(): SessionState {
     overrides: {},
     bed: DEFAULT_BED,
     margin: DEFAULT_MARGIN,
-    outDir: DEFAULT_OUT_DIR,
     compareEnabled: false,
     comparePreset: "R6-travel",
   };
@@ -145,13 +140,6 @@ export function evaluateSession(state: SessionState): SessionView {
   const presetParams = computeParams(resolved.overrides);
   const merged = resolvePreset(state.preset, state.overrides);
   const issues = validateOverrides(merged.overrides);
-  const command = generateBuildCommand({
-    preset: state.preset,
-    overrides: state.overrides,
-    bed: state.bed,
-    margin: state.margin,
-    out: state.outDir,
-  });
 
   let params: LuteParams | undefined;
   let evaluationError: string | undefined;
@@ -201,7 +189,6 @@ export function evaluateSession(state: SessionState): SessionView {
     printability,
     layout,
     outline,
-    command,
     hasOverrides: Object.keys(state.overrides).length > 0,
     evaluationError,
     split,

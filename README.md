@@ -16,7 +16,7 @@ and the `openlute.build` CLI come from Matt's `openlute-freecad` reconstruction.
 `src/engine/` parameter / validation / outline / printability / CLI engine.
 
 **Unit 2:** interactive preset selector, parameter sliders, live lute outline,
-print-bed previewer, and copyable `openlute.build` command bar.
+and print-bed previewer.
 
 **Unit 3:** side-by-side preset comparison with a ghost outline overlay, plus
 detailed centreline-split bed warnings and half-part fit guidance.
@@ -29,6 +29,10 @@ evaluated parameters and B-spline outline as the 2D view.
 `R7-slim` show the real 16-part FreeCAD assembly for that preset and offer
 direct STL / zip downloads (CERN-OHL-S-2.0). Tweaking any parameter switches
 back to the live parametric preview.
+
+**Build Guide & Docs:** the upstream OL-R1 7-course overview, build guide,
+hardware list, and safety notes, bundled with the site (CERN-OHL-S-2.0; see
+[src/docs/SOURCE.md](src/docs/SOURCE.md)).
 
 ## Engine
 
@@ -49,7 +53,7 @@ Presets: `R7` (OL-R1), `R8`, `R6-travel`, `R7-travel`, `R7-slim`.
 
 Default printer bed: 305 × 305 × 280 mm, 3 mm margin, Z rotation allowed.
 
-Build command shape:
+Build command shape (engine API only; the web app does not show it):
 
 ```
 python3 -m openlute.build --preset R7 [--set key=value ...] [--bed WxDxH] [--margin M] --out DIR

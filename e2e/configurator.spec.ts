@@ -4,6 +4,28 @@ import { dirname } from "node:path";
 
 const ARTIFACT = process.env.UI_SCREENSHOT_PATH;
 
+async function expectUnmodifiedPreset(page: Page, preset: string): Promise<void> {
+  await expect(page.getByTestId(`preset-${preset}`)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByTestId("stl-download-zip")).toHaveAttribute(
+    "href",
+    new RegExp(`/${preset}_all_stls\\.zip$`),
+  );
+  await expect(page.getByTestId("stl-custom-note")).toHaveCount(0);
+}
+
+async function expectCustomValue(
+  page: Page,
+  alias: string,
+  value: string,
+): Promise<void> {
+  await expect(page.getByTestId(`num-${alias}`)).toHaveValue(value);
+  await expect(page.getByTestId("stl-custom-note")).toBeVisible();
+  await expect(page.getByTestId("stl-download-zip")).toHaveCount(0);
+}
+
 test("configurator renders, switches presets, and updates live", async ({ page }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -20,9 +42,7 @@ test("configurator renders, switches presets, and updates live", async ({ page }
   await expect(
     page.getByRole("heading", { name: "Parameter configurator" }),
   ).toBeVisible();
-  await expect(page.getByTestId("cli-command")).toHaveText(
-    "python3 -m openlute.build --preset R7 --out out",
-  );
+  await expectUnmodifiedPreset(page, "R7");
   await expect(page.getByTestId("metric-neck_length")).toHaveText("238.6 mm");
   await expect(page.getByTestId("metric-pegbox_length")).toHaveText("185 mm");
   await expect(page.getByTestId("outline-svg")).toBeVisible();
@@ -32,17 +52,13 @@ test("configurator renders, switches presets, and updates live", async ({ page }
   await expect(page.getByTestId("single-piece-print")).toHaveText("Single-piece print");
 
   await page.getByTestId("preset-R6-travel").click();
-  await expect(page.getByTestId("cli-command")).toHaveText(
-    "python3 -m openlute.build --preset R6-travel --out out",
-  );
+  await expectUnmodifiedPreset(page, "R6-travel");
   await expect(page.getByTestId("metric-pegbox_length")).toHaveText("161.69 mm");
   await expect(page.getByTestId("num-courses")).toHaveValue("6");
   await expect(page.getByTestId("num-string_length")).toHaveValue("550");
 
   await page.getByTestId("preset-R8").click();
-  await expect(page.getByTestId("cli-command")).toHaveText(
-    "python3 -m openlute.build --preset R8 --out out",
-  );
+  await expectUnmodifiedPreset(page, "R8");
   await expect(page.getByTestId("metric-pegbox_length")).toHaveText("208.31 mm");
   await expect(page.getByTestId("num-courses")).toHaveValue("8");
   await expect(page.getByTestId("metric-string_spread_nut")).not.toHaveText("54.72 mm");
@@ -50,32 +66,26 @@ test("configurator renders, switches presets, and updates live", async ({ page }
   await page.getByTestId("preset-R7").click();
   await page.getByTestId("slider-string_length").fill("560");
   await page.getByTestId("slider-string_length").dispatchEvent("input");
-  await expect(page.getByTestId("cli-command")).toContainText(
-    "--set string_length=560",
-  );
+  await expectCustomValue(page, "string_length", "560");
   await expect(page.getByTestId("reset-preset")).toBeEnabled();
 
   await page.getByTestId("num-body_width").fill("200");
   await page.getByTestId("num-body_width").dispatchEvent("input");
-  await expect(page.getByTestId("cli-command")).toContainText("--set body_width=200");
+  await expectCustomValue(page, "body_width", "200");
   await expect(page.getByTestId("issue-out_of_range")).toContainText("body_width");
   await expect(page.getByTestId("issue-out_of_range")).toContainText("Inlay");
   await expect(page.getByTestId("validation-pill")).toHaveText("Needs attention");
 
   await page.getByTestId("reset-preset").click();
-  await expect(page.getByTestId("cli-command")).toHaveText(
-    "python3 -m openlute.build --preset R7 --out out",
-  );
+  await expectUnmodifiedPreset(page, "R7");
 
   await page.getByTestId("slider-body_width").fill("400");
   await page.getByTestId("slider-body_width").dispatchEvent("input");
-  await expect(page.getByTestId("cli-command")).toContainText("--set body_width=400");
+  await expectCustomValue(page, "body_width", "400");
   await expect(page.getByTestId("header-bed-pill")).toHaveText("Bed overflow");
   await expect(page.getByTestId("part-SoundboardBottom")).toContainText("overflow");
 
   await page.getByTestId("reset-preset").click();
-  await page.getByTestId("copy-cli").click();
-  await expect(page.getByTestId("copy-cli")).toHaveText("Copied");
 
   await page.screenshot({
     path: "test-results/configurator_desktop.png",
@@ -141,9 +151,7 @@ test("drags the R7 courses slider off 7 and updates the build", async ({ page })
   await expect(slider).toHaveValue("6");
   await expect(page.getByTestId("num-courses")).toHaveValue("6");
   await expect(page.locator("#cur-courses")).toHaveText("6 courses");
-  await expect(page.getByTestId("cli-command")).toHaveText(
-    "python3 -m openlute.build --preset R7 --set courses=6 --out out",
-  );
+  await expectCustomValue(page, "courses", "6");
   await expect(page.getByTestId("metric-pegbox_length")).toHaveText("161.69 mm");
   await expect(page.getByTestId("metric-string_spread_nut")).toHaveText("45.6 mm");
   await expect(page.locator("#outline-svg .string-line")).toHaveCount(6);
@@ -160,7 +168,7 @@ test("drags the R7 courses slider off 7 and updates the build", async ({ page })
   await dragCoursesSlider(page, 8);
   await expect(slider).toHaveValue("8");
   await expect(page.locator("#cur-courses")).toHaveText("8 courses");
-  await expect(page.getByTestId("cli-command")).toContainText("--set courses=8");
+  await expectCustomValue(page, "courses", "8");
   await expect(page.getByTestId("metric-pegbox_length")).toHaveText("208.31 mm");
   await expect(page.getByTestId("metric-string_spread_nut")).toHaveText("63.84 mm");
   await expect(page.locator("#outline-svg .string-line")).toHaveCount(8);
@@ -169,21 +177,24 @@ test("drags the R7 courses slider off 7 and updates the build", async ({ page })
   await expect(page.getByTestId("num-courses")).toHaveValue("7");
   await dragCoursesSlider(page, 6);
   await expect(slider).toHaveValue("6");
-  await expect(page.getByTestId("cli-command")).toContainText("--preset R7-travel");
-  await expect(page.getByTestId("cli-command")).toContainText("--set courses=6");
+  await expect(page.getByTestId("preset-R7-travel")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expectCustomValue(page, "courses", "6");
 
   await page.getByTestId("preset-R8").click();
   await expect(slider).toHaveValue("8");
   await dragCoursesSlider(page, 7);
   await expect(slider).toHaveValue("7");
-  await expect(page.getByTestId("cli-command")).toContainText("--set courses=7");
+  await expectCustomValue(page, "courses", "7");
   await expect(page.locator("#outline-svg .string-line")).toHaveCount(7);
 
   await page.getByTestId("preset-R6-travel").click();
   await expect(slider).toHaveValue("6");
   await dragCoursesSlider(page, 8);
   await expect(slider).toHaveValue("8");
-  await expect(page.getByTestId("cli-command")).toContainText("--set courses=8");
+  await expectCustomValue(page, "courses", "8");
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
@@ -353,9 +364,7 @@ test("compares R6-travel against the current R7 build", async ({ page }) => {
   });
 
   await page.getByTestId("apply-compare-preset").click();
-  await expect(page.getByTestId("cli-command")).toHaveText(
-    "python3 -m openlute.build --preset R6-travel --out out",
-  );
+  await expectUnmodifiedPreset(page, "R6-travel");
   await expect(page.getByTestId("num-courses")).toHaveValue("6");
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
@@ -429,9 +438,7 @@ test("starts in Simple view and reveals Advanced parameters on demand", async ({
 
   await page.getByTestId("slider-string_length").fill("560");
   await page.getByTestId("slider-string_length").dispatchEvent("input");
-  await expect(page.getByTestId("cli-command")).toContainText(
-    "--set string_length=560",
-  );
+  await expectCustomValue(page, "string_length", "560");
 
   await page.getByTestId("advanced-params-toggle").click();
   await expect(page.getByTestId("params-panel")).toHaveAttribute(
@@ -454,12 +461,12 @@ test("starts in Simple view and reveals Advanced parameters on demand", async ({
   await expect(advancedSlider).toBeVisible();
   await advancedSlider.fill("24");
   await advancedSlider.dispatchEvent("input");
-  await expect(page.getByTestId("cli-command")).toContainText("--set pegbox_depth=24");
+  await expectCustomValue(page, "pegbox_depth", "24");
   await expect(page.getByTestId("num-pegbox_depth")).toHaveValue("24");
 
   await page.getByTestId("slider-rose_diameter").fill("80");
   await page.getByTestId("slider-rose_diameter").dispatchEvent("input");
-  await expect(page.getByTestId("cli-command")).toContainText("--set rose_diameter=80");
+  await expectCustomValue(page, "rose_diameter", "80");
 
   await page.screenshot({
     path: "/opt/cursor/artifacts/advanced_parameter_view_desktop.png",
@@ -476,8 +483,8 @@ test("starts in Simple view and reveals Advanced parameters on demand", async ({
   await expect(page.getByTestId("advanced-modified-count")).toBeVisible();
   await expect(page.getByTestId("advanced-modified-count")).toHaveText("2 modified");
   await expect(page.getByTestId("num-string_length")).toHaveValue("560");
-  await expect(page.getByTestId("cli-command")).toContainText("--set pegbox_depth=24");
-  await expect(page.getByTestId("cli-command")).toContainText("--set rose_diameter=80");
+  await expectCustomValue(page, "pegbox_depth", "24");
+  await expectCustomValue(page, "rose_diameter", "80");
 
   await page.getByTestId("advanced-params-toggle").click();
   await expect(page.getByTestId("num-pegbox_depth")).toHaveValue("24");
@@ -485,9 +492,7 @@ test("starts in Simple view and reveals Advanced parameters on demand", async ({
   await expect(page.getByTestId("num-string_length")).toHaveValue("560");
 
   await page.getByTestId("reset-preset").click();
-  await expect(page.getByTestId("cli-command")).toHaveText(
-    "python3 -m openlute.build --preset R7 --out out",
-  );
+  await expectUnmodifiedPreset(page, "R7");
   await expect(page.getByTestId("num-string_length")).not.toHaveValue("560");
   await expect(page.getByTestId("num-pegbox_depth")).toHaveValue("20");
   await expect(page.getByTestId("advanced-modified-count")).toBeHidden();
@@ -674,7 +679,6 @@ test("warns when a centreline split is required", async ({ page }) => {
   );
   await expect(page.getByTestId("centreline-split-guide")).toBeVisible();
   await expect(page.getByTestId("split-part-list")).toBeVisible();
-  await expect(page.getByTestId("cli-command")).toContainText("--bed 220x220x280");
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
@@ -830,7 +834,7 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   });
 
   await page.getByTestId("preset-R6-travel").click();
-  await expect(page.getByTestId("cli-command")).toContainText("R6-travel");
+  await expectUnmodifiedPreset(page, "R6-travel");
   await expect(canvas).toHaveAttribute("data-render-mode", "stl", {
     timeout: 45_000,
   });
@@ -945,9 +949,7 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
   await expect(canvas).toHaveAttribute("data-render-mode", "parametric");
   await expect(page.getByTestId("cad-status-badge")).toHaveText("Live Preview");
   await expect(page.getByTestId("stl-custom-note")).toContainText("headless FreeCAD");
-  await expect(page.getByTestId("stl-cli-command")).toContainText(
-    "--set body_width=280",
-  );
+  await expectCustomValue(page, "body_width", "280");
   await expect(page.getByTestId("stl-download-zip")).toHaveCount(0);
 
   await page.getByTestId("reset-preset").click();
@@ -1018,9 +1020,7 @@ test("baked CAD STL presets preview, download, and fall back after a tweak", asy
 
   for (const baked of BAKED_PRESET_DOWNLOADS) {
     await page.getByTestId(`preset-${baked.preset}`).click();
-    await expect(page.getByTestId("cli-command")).toContainText(
-      `--preset ${baked.preset}`,
-    );
+    await expectUnmodifiedPreset(page, baked.preset);
     await expect(page.getByTestId("stl-downloads")).toBeVisible();
     await expect(page.getByTestId("stl-download-zip")).toHaveAttribute(
       "href",

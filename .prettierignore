@@ -3,3 +3,4 @@ coverage
 node_modules
 package-lock.json
 src/engine/data/param-limits.json
+src/docs/ol-r1/*.md

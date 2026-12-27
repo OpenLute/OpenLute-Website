@@ -25,6 +25,8 @@ import {
   countModifiedAdvanced,
   isCoreGroup,
 } from "./catalog";
+import { createDocsPanel } from "./docs-view";
+import { el } from "./dom";
 import {
   formatDelta,
   formatMm,
@@ -60,27 +62,6 @@ const DERIVED_METRICS: readonly { key: keyof LuteParams; label: string }[] = [
   { key: "string_bridge_x", label: "Bridge string X" },
 ];
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string> = {},
-  children: Array<Node | string> = [],
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (key === "class") {
-      node.className = value;
-    } else if (key === "text") {
-      node.textContent = value;
-    } else {
-      node.setAttribute(key, value);
-    }
-  }
-  for (const child of children) {
-    node.append(child);
-  }
-  return node;
-}
-
 function svgEl(attrs: Record<string, string> = {}): SVGSVGElement {
   const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   for (const [key, value] of Object.entries(attrs)) {
@@ -100,7 +81,6 @@ function must<T extends Element>(root: ParentNode, selector: string): T {
 export function mountApp(root: HTMLElement): void {
   let state = defaultSession();
   let plate = 0;
-  let copyTimer: number | undefined;
   let advancedOpen = false;
   let compareOpen = false;
   let outlineMode: "2d" | "3d" = "2d";
@@ -119,7 +99,7 @@ export function mountApp(root: HTMLElement): void {
       el("h1", { text: "Parameter configurator" }),
       el("p", {
         class: "lede",
-        text: "Tune a printable Renaissance lute, watch the outline and bed fit update, then copy the build command.",
+        text: "Tune a printable Renaissance lute, explore presets, 3D models and STL downloads, and follow the OpenLute OL-R1 build docs.",
       }),
     ]),
     el("div", { class: "header-status", id: "header-status" }),
@@ -425,29 +405,7 @@ export function mountApp(root: HTMLElement): void {
     }),
   ]);
 
-  const cliPanel = el("section", { class: "cli-bar", "data-testid": "cli-bar" }, [
-    el("div", { class: "cli-head" }, [
-      el("h2", { text: "Build command" }),
-      el("label", { class: "out-dir" }, [
-        el("span", { text: "Output dir" }),
-        el("input", {
-          id: "out-dir",
-          "data-testid": "out-dir",
-          type: "text",
-          value: "out",
-          spellcheck: "false",
-        }),
-      ]),
-      el("button", {
-        type: "button",
-        class: "copy-btn",
-        id: "copy-cli",
-        "data-testid": "copy-cli",
-        text: "Copy",
-      }),
-    ]),
-    el("code", { id: "cli-command", "data-testid": "cli-command" }),
-  ]);
+  const docsPanel = createDocsPanel();
 
   const left = el("div", { class: "col col-controls" }, [paramsPanel]);
   const centre = el("div", { class: "col col-preview" }, [
@@ -467,7 +425,7 @@ export function mountApp(root: HTMLElement): void {
     }),
   );
 
-  root.append(header, cliPanel, presetPanel, comparePanel, layout, footer);
+  root.append(header, presetPanel, comparePanel, docsPanel, layout, footer);
 
   const presetGrid = must<HTMLElement>(root, "#preset-grid");
   for (const preset of PRESETS) {
@@ -866,7 +824,7 @@ export function mountApp(root: HTMLElement): void {
       outlineSvg.replaceChildren();
     }
     renderOutlineMode(view);
-    renderStlDownloads(view);
+    renderStlDownloads();
     syncCadPreview();
 
     const widthInput = must<HTMLInputElement>(root, "#bed-width");
@@ -928,12 +886,6 @@ export function mountApp(root: HTMLElement): void {
       );
       partList.append(item);
     }
-
-    const outDir = must<HTMLInputElement>(root, "#out-dir");
-    if (document.activeElement !== outDir) {
-      outDir.value = state.outDir;
-    }
-    must<HTMLElement>(root, "#cli-command").textContent = view.command;
   }
 
   function renderComparePanel(): void {
@@ -1210,7 +1162,7 @@ export function mountApp(root: HTMLElement): void {
     badge.className = "pill cad-status-badge";
   }
 
-  function renderStlDownloads(view: SessionView): void {
+  function renderStlDownloads(): void {
     stlPanel.classList.toggle("is-collapsed", !stlDownloadsOpen);
     stlPanel.classList.toggle("is-open", stlDownloadsOpen);
     stlToggle.setAttribute("aria-expanded", stlDownloadsOpen ? "true" : "false");
@@ -1263,12 +1215,7 @@ export function mountApp(root: HTMLElement): void {
       el("p", {
         class: "panel-note",
         "data-testid": "stl-custom-note",
-        text: "Custom or unbaked STL export is coming via headless FreeCAD. Build these exact parameters locally with the CLI command below.",
-      }),
-      el("code", {
-        class: "stl-cli-command",
-        "data-testid": "stl-cli-command",
-        text: view.command,
+        text: "Custom or unbaked STL export is coming via headless FreeCAD.",
       }),
       el("p", {
         class: "panel-note stl-attribution",
@@ -1594,40 +1541,6 @@ export function mountApp(root: HTMLElement): void {
     render();
   });
 
-  must<HTMLInputElement>(root, "#out-dir").addEventListener("input", (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) {
-      return;
-    }
-    state = { ...state, outDir: target.value.trim() === "" ? "out" : target.value };
-    render();
-  });
-
-  must<HTMLButtonElement>(root, "#copy-cli").addEventListener("click", () => {
-    const command = must<HTMLElement>(root, "#cli-command").textContent ?? "";
-    const button = must<HTMLButtonElement>(root, "#copy-cli");
-    const done = (): void => {
-      button.textContent = "Copied";
-      button.classList.add("is-copied");
-      if (copyTimer !== undefined) {
-        window.clearTimeout(copyTimer);
-      }
-      copyTimer = window.setTimeout(() => {
-        button.textContent = "Copy";
-        button.classList.remove("is-copied");
-      }, 1600);
-    };
-    if (navigator.clipboard !== undefined) {
-      void navigator.clipboard.writeText(command).then(done, () => {
-        fallbackCopy(command);
-        done();
-      });
-    } else {
-      fallbackCopy(command);
-      done();
-    }
-  });
-
   void fetchPresetMeshManifest().then(
     (loaded) => {
       manifest = loaded;
@@ -1640,16 +1553,4 @@ export function mountApp(root: HTMLElement): void {
   );
 
   render();
-}
-
-function fallbackCopy(text: string): void {
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.setAttribute("readonly", "true");
-  area.style.position = "fixed";
-  area.style.left = "-9999px";
-  document.body.append(area);
-  area.select();
-  document.execCommand("copy");
-  area.remove();
 }

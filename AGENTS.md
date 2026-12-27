@@ -24,6 +24,10 @@ Keep this engine faithful to those sources.
   assembles baked FreeCAD STL packs. Unmodified `R7`, `R8`, `R6-travel`,
   `R7-travel`, and `R7-slim` preview those 16-part meshes and offer STL / zip
   downloads; any slider tweak falls back to the live parametric group.
+- `src/docs/ol-r1/` — verbatim upstream OpenLute documents (see
+  `src/docs/SOURCE.md`); do not edit or reformat them. `src/ui/markdown.ts` parses
+  them to plain data and `src/ui/docs-view.ts` renders the "Build Guide & Docs"
+  panel with DOM APIs only (no `innerHTML`).
 - `src/engine/printability.ts` also exports `layoutPrintPlates` for the bed
   previewer. Keep that helper pure and unit-tested.
 
