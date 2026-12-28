@@ -64,6 +64,25 @@ The first five must pass before a PR is ready. `test:e2e` builds the app and
 runs Playwright against the preview server. CI runs the same commands plus
 gitleaks.
 
+## Release flow (maintainer agents)
+
+Changes reach this repo only through a private staging copy whose `main`
+mirrors this repo's `main`. Maintainer agents know its location from their
+private instructions.
+
+1. Branch from staging `main` and open the PR there. Never push a branch or
+   open a PR here first: anything pushed here is public at once.
+2. Before promotion, the staging PR needs green CI (including gitleaks),
+   maintainer review, and a release audit of every changed file and every
+   commit (message, author, committer, co-authors). The audit checks for
+   secrets, personal names or emails, private hostnames or IPs, local paths,
+   and links to private resources. Commit identities must be noreply or bot
+   addresses.
+3. Push the same branch here and open a PR with the maintainer as reviewer
+   only when the maintainer asks for it. Close the staging PR unmerged.
+4. After the PR merges here, reset staging `main` to this repo's `main`.
+   Never merge into staging `main` directly.
+
 ## Invariants
 
 - Stay faithful to the OpenLute FreeCAD formulas, preset numbers, `param-limits.json`
@@ -81,7 +100,7 @@ gitleaks.
   (`R7`) is the official design; the other presets are parametric variants.
 - No secrets in this public repo. Do not commit tokens, `.env` files, or private
   keys.
-- PR-only workflow: branch from `main`, open a pull request, do not push directly
-  to `main`.
+- PR-only workflow through private staging (see Release flow); never push
+  directly to `main`.
 - TypeScript is strict (`strict`, `noUncheckedIndexedAccess`). Keep the engine
   free of `eval` and of DOM types.
