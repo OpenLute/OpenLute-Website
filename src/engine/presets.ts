@@ -1,6 +1,6 @@
 /**
  * Named OpenLute presets, alias resolution, and override merging.
- * Ported from openlute-freecad `presets/*.json` and `openlute/presets.py`.
+ * Ported from OpenLute FreeCAD `presets/*.json` and `openlute/presets.py`.
  */
 import type { ParamOverrides } from "./types";
 

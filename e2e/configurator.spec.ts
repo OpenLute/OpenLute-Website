@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 const ARTIFACT = process.env.UI_SCREENSHOT_PATH;
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "test-results/artifacts";
 
 async function expectUnmodifiedPreset(page: Page, preset: string): Promise<void> {
   await expect(page.getByTestId(`preset-${preset}`)).toHaveAttribute(
@@ -253,9 +254,9 @@ test("keeps the Compare preset section collapsed until expanded", async ({ page 
   await expect(page.getByTestId("compare-clear")).toBeHidden();
   await expect(page.getByTestId("compare-ghost")).toHaveCount(0);
 
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
-    path: "/opt/cursor/artifacts/compare_section_collapsed_desktop.png",
+    path: `${ARTIFACT_DIR}/compare_section_collapsed_desktop.png`,
     fullPage: true,
   });
 
@@ -282,7 +283,7 @@ test("keeps the Compare preset section collapsed until expanded", async ({ page 
   );
 
   await page.screenshot({
-    path: "/opt/cursor/artifacts/compare_section_expanded_r8_desktop.png",
+    path: `${ARTIFACT_DIR}/compare_section_expanded_r8_desktop.png`,
     fullPage: true,
   });
 
@@ -294,7 +295,7 @@ test("keeps the Compare preset section collapsed until expanded", async ({ page 
   await expect(page.getByTestId("compare-ghost")).toBeVisible();
 
   await page.screenshot({
-    path: "/opt/cursor/artifacts/compare_section_collapsed_active_desktop.png",
+    path: `${ARTIFACT_DIR}/compare_section_collapsed_active_desktop.png`,
     fullPage: true,
   });
 
@@ -307,7 +308,7 @@ test("keeps the Compare preset section collapsed until expanded", async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await expectCompareBarHidden(page);
   await page.screenshot({
-    path: "/opt/cursor/artifacts/compare_section_collapsed_mobile.png",
+    path: `${ARTIFACT_DIR}/compare_section_collapsed_mobile.png`,
     fullPage: true,
   });
   await expandCompareSection(page);
@@ -315,7 +316,7 @@ test("keeps the Compare preset section collapsed until expanded", async ({ page 
   await expect(page.getByTestId("compare-ghost")).toBeVisible();
   await expect(page.getByTestId("compare-table")).toBeVisible();
   await page.screenshot({
-    path: "/opt/cursor/artifacts/compare_section_expanded_mobile.png",
+    path: `${ARTIFACT_DIR}/compare_section_expanded_mobile.png`,
     fullPage: true,
   });
 
@@ -357,9 +358,9 @@ test("compares R6-travel against the current R7 build", async ({ page }) => {
     "Switch to R6-travel",
   );
 
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
-    path: "/opt/cursor/artifacts/comparison_overlay_desktop.png",
+    path: `${ARTIFACT_DIR}/comparison_overlay_desktop.png`,
     fullPage: true,
   });
 
@@ -430,9 +431,9 @@ test("starts in Simple view and reveals Advanced parameters on demand", async ({
   await expect(page.getByTestId("param-group-body")).toBeHidden();
   await expect(page.getByTestId("param-group-braces")).toBeHidden();
 
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
-    path: "/opt/cursor/artifacts/simple_parameter_view_desktop.png",
+    path: `${ARTIFACT_DIR}/simple_parameter_view_desktop.png`,
     fullPage: true,
   });
 
@@ -469,7 +470,7 @@ test("starts in Simple view and reveals Advanced parameters on demand", async ({
   await expectCustomValue(page, "rose_diameter", "80");
 
   await page.screenshot({
-    path: "/opt/cursor/artifacts/advanced_parameter_view_desktop.png",
+    path: `${ARTIFACT_DIR}/advanced_parameter_view_desktop.png`,
     fullPage: true,
   });
 
@@ -595,12 +596,12 @@ test("print-bed preview draws curved part silhouettes on every plate", async ({
   expect(points).toBeTruthy();
   expect((points ?? "").trim().split(/\s+/).length).toBeGreaterThan(8);
 
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.getByTestId("bed-svg").screenshot({
-    path: "/opt/cursor/artifacts/print_bed_soundboard_bottom_curved.png",
+    path: `${ARTIFACT_DIR}/print_bed_soundboard_bottom_curved.png`,
   });
   await page.screenshot({
-    path: "/opt/cursor/artifacts/print_bed_all_parts_desktop.png",
+    path: `${ARTIFACT_DIR}/print_bed_all_parts_desktop.png`,
     fullPage: true,
   });
 
@@ -661,9 +662,9 @@ test("warns when a centreline split is required", async ({ page }) => {
     "Every halved soundboard and bowl part fits",
   );
 
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
-    path: "/opt/cursor/artifacts/centreline_split_warning_desktop.png",
+    path: `${ARTIFACT_DIR}/centreline_split_warning_desktop.png`,
     fullPage: true,
   });
 
@@ -776,34 +777,34 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   }
   const afterYaw = Number(await canvas.getAttribute("data-yaw"));
   expect(afterYaw).not.toBeCloseTo(beforeYaw, 3);
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/body3d_orbited.png",
+    path: `${ARTIFACT_DIR}/body3d_orbited.png`,
   });
 
   await page.getByTestId("camera-preset-top").click();
   await expect(canvas).toHaveAttribute("data-pitch", (Math.PI / 2).toFixed(4));
   await expect(canvas).toHaveAttribute("data-yaw", "0.0000");
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/body3d_preset_top.png",
+    path: `${ARTIFACT_DIR}/body3d_preset_top.png`,
   });
   await page.getByTestId("camera-preset-side").click();
   await expect(canvas).toHaveAttribute("data-yaw", "0.0000");
   await expect(canvas).toHaveAttribute("data-pitch", "0.0000");
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/body3d_preset_side.png",
+    path: `${ARTIFACT_DIR}/body3d_preset_side.png`,
   });
   await page.getByTestId("camera-preset-back").click();
   await expect(canvas).toHaveAttribute("data-pitch", (-Math.PI / 2).toFixed(4));
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/body3d_preset_back.png",
+    path: `${ARTIFACT_DIR}/body3d_preset_back.png`,
   });
   await page.getByTestId("camera-preset-reset").click();
   await expect(canvas).toHaveAttribute("data-yaw", "0.7800");
   await expect(canvas).toHaveAttribute("data-pitch", "0.5000");
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/body3d_preset_three_quarter.png",
+    path: `${ARTIFACT_DIR}/body3d_preset_three_quarter.png`,
   });
   await page.getByTestId("camera-preset-side").click();
   for (let i = 0; i < 5; i += 1) {
@@ -819,7 +820,7 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
     await page.mouse.up({ button: "right" });
   }
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/body3d_pegbox_bowl_neck_closeup.png",
+    path: `${ARTIFACT_DIR}/body3d_pegbox_bowl_neck_closeup.png`,
   });
   await page.getByTestId("camera-preset-reset").click();
 
@@ -828,9 +829,9 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   const afterZoom = Number(await canvas.getAttribute("data-zoom"));
   expect(afterZoom).toBeGreaterThan(beforeZoom);
 
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.getByTestId("body3d-canvas").screenshot({
-    path: "/opt/cursor/artifacts/body3d_view_desktop.png",
+    path: `${ARTIFACT_DIR}/body3d_view_desktop.png`,
   });
 
   await page.getByTestId("preset-R6-travel").click();
@@ -856,7 +857,7 @@ test("3D view orbits, applies camera presets, and follows parameter changes", as
   await canvas.scrollIntoViewIfNeeded();
   await expect(canvas).toBeVisible();
   await page.getByTestId("body3d-canvas").screenshot({
-    path: "/opt/cursor/artifacts/body3d_view_mobile.png",
+    path: `${ARTIFACT_DIR}/body3d_view_mobile.png`,
   });
 
   await page.getByTestId("outline-mode-2d").click();
@@ -926,9 +927,9 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
   await expect(page.locator("body")).not.toContainText(
     /not an official|independent companion|not granted/i,
   );
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.getByTestId("stl-downloads").screenshot({
-    path: "/opt/cursor/artifacts/stl_downloads_panel.png",
+    path: `${ARTIFACT_DIR}/stl_downloads_panel.png`,
   });
 
   await page.getByTestId("outline-mode-3d").click();
@@ -943,19 +944,19 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
 
   await page.getByTestId("camera-preset-three-quarter").click();
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/r7_stl_three_quarter.png",
+    path: `${ARTIFACT_DIR}/r7_stl_three_quarter.png`,
   });
   await page.getByTestId("camera-preset-top").click();
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/r7_stl_top.png",
+    path: `${ARTIFACT_DIR}/r7_stl_top.png`,
   });
   await page.getByTestId("camera-preset-side").click();
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/r7_stl_side.png",
+    path: `${ARTIFACT_DIR}/r7_stl_side.png`,
   });
   await page.getByTestId("camera-preset-back").click();
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/r7_stl_back.png",
+    path: `${ARTIFACT_DIR}/r7_stl_back.png`,
   });
 
   await page.getByTestId("camera-preset-side").click();
@@ -972,7 +973,7 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
     await page.mouse.up({ button: "right" });
   }
   await canvas.screenshot({
-    path: "/opt/cursor/artifacts/r7_stl_bowl_neck_pegbox_closeup.png",
+    path: `${ARTIFACT_DIR}/r7_stl_bowl_neck_pegbox_closeup.png`,
   });
 
   await page.getByTestId("camera-preset-reset").click();
@@ -1000,25 +1001,25 @@ const BAKED_PRESET_DOWNLOADS = [
     preset: "R8",
     zip: "presets/r8/R8_all_stls.zip",
     bowl: "presets/r8/R8_BowlBottom.stl",
-    screenshot: "/opt/cursor/artifacts/r8_stl_three_quarter.png",
+    screenshot: `${ARTIFACT_DIR}/r8_stl_three_quarter.png`,
   },
   {
     preset: "R6-travel",
     zip: "presets/r6-travel/R6-travel_all_stls.zip",
     bowl: "presets/r6-travel/R6-travel_BowlBottom.stl",
-    screenshot: "/opt/cursor/artifacts/r6_travel_stl_three_quarter.png",
+    screenshot: `${ARTIFACT_DIR}/r6_travel_stl_three_quarter.png`,
   },
   {
     preset: "R7-travel",
     zip: "presets/r7-travel/R7-travel_all_stls.zip",
     bowl: "presets/r7-travel/R7-travel_BowlBottom.stl",
-    screenshot: "/opt/cursor/artifacts/r7_travel_stl_three_quarter.png",
+    screenshot: `${ARTIFACT_DIR}/r7_travel_stl_three_quarter.png`,
   },
   {
     preset: "R7-slim",
     zip: "presets/r7-slim/R7-slim_all_stls.zip",
     bowl: "presets/r7-slim/R7-slim_BowlBottom.stl",
-    screenshot: "/opt/cursor/artifacts/r7_slim_stl_three_quarter.png",
+    screenshot: `${ARTIFACT_DIR}/r7_slim_stl_three_quarter.png`,
   },
 ] as const;
 
@@ -1048,7 +1049,7 @@ test("baked CAD STL presets preview, download, and fall back after a tweak", asy
   const canvas = page.getByTestId("body3d-canvas");
   await expect(canvas).toBeVisible();
   await canvas.scrollIntoViewIfNeeded();
-  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
 
   for (const baked of BAKED_PRESET_DOWNLOADS) {
     await page.getByTestId(`preset-${baked.preset}`).click();

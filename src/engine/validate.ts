@@ -1,5 +1,5 @@
 /**
- * Pure validation of input overrides. Ported from openlute-freecad
+ * Pure validation of input overrides. Ported from OpenLute FreeCAD
  * `openlute.presets.validate`, with structured issues and limit failure reasons.
  */
 import { TESTED_RANGES, outOfRangeReason, type TestedRange } from "./limits";

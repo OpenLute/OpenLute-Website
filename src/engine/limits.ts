@@ -1,5 +1,5 @@
 /**
- * Tested parameter ranges from openlute-freecad `docs/param-limits.json`.
+ * Tested parameter ranges from OpenLute FreeCAD `docs/param-limits.json`.
  * `last_ok` is the farthest value that still built clean; past it the geometry
  * is known to break or was never tested.
  */

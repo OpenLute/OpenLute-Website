@@ -6,8 +6,8 @@ Guide for Cloud Agents working in
 ## What this repo is
 
 Browser-based parameter configurator for parametric, 3D-printable OpenLute
-builds. Formulas, presets, limits, outline, and bed-fit rules come from Matt's
-`openlute-freecad` reconstruction of the OpenLute OL-R1
+builds. Formulas, presets, limits, outline, and bed-fit rules come from the
+OpenLute FreeCAD reconstruction of the OL-R1
 ([OpenLute/OpenLute](https://github.com/OpenLute/OpenLute), CERN-OHL-S-2.0).
 Keep this engine faithful to those sources.
 
@@ -66,7 +66,7 @@ gitleaks.
 
 ## Invariants
 
-- Stay faithful to `openlute-freecad` formulas, preset numbers, `param-limits.json`
+- Stay faithful to the OpenLute FreeCAD formulas, preset numbers, `param-limits.json`
   bounds, outline poles/knots, and the `openlute.build` CLI flags.
 - Default printer bed is **305 × 305 × 280 mm** with a **3 mm** margin; parts may
   rotate about Z. Usable XY is 299 mm. A body wider than that needs a centreline
