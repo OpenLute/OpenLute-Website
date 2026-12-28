@@ -1,10 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#1b1713" />
-  <path d="M14.5 3h3v9h-3z" fill="#a56b32" />
-  <path
-    d="M16 9c2.5 2.5 8 6 8 12 0 5-3.5 8-8 8s-8-3-8-8c0-6 5.5-9.5 8-12z"
-    fill="#d7a45a"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+  </defs>
+  <rect width="460" height="460" rx="72" fill="url(#bg)" />
+  <g fill="none" stroke="#38bdf8" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M126 62 V125 H216 V187 C192.3 247.6 122.7 286.9 126 359" />
+    <path d="M245 62 V187 C267.7 247.6 337.3 286.9 334 359" />
+  </g>
+  <rect x="167" y="320" width="126" height="25" rx="12.5" fill="#38bdf8" />
+  <circle
+    cx="230"
+    cy="251"
+    r="25"
+    fill="none"
+    stroke="#0284c7"
+    stroke-width="11"
+    stroke-dasharray="8.7 5.58"
+    stroke-dashoffset="4"
+    transform="rotate(9.5 230 251)"
   />
-  <circle cx="16" cy="19" r="2.75" fill="#1b1713" />
-  <path d="M12.5 25h7" stroke="#1b1713" stroke-width="1.5" stroke-linecap="round" />
 </svg>
