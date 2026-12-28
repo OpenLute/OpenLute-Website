@@ -1,5 +1,5 @@
 /**
- * Parameter table for the OL-R1 lute, ported from openlute-freecad `openlute/params.py`.
+ * Parameter table for the OL-R1 lute, ported from OpenLute FreeCAD `openlute/params.py`.
  * Pure data: no DOM, no FreeCAD. Derived rows are evaluated in `computeParams`.
  */
 

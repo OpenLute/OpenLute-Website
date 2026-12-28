@@ -1,6 +1,6 @@
 /**
  * OL-R1 instrument outline: clamped cubic B-spline and de Boor evaluation.
- * Ported from openlute-freecad `openlute/outline.py`.
+ * Ported from OpenLute FreeCAD `openlute/outline.py`.
  */
 
 export interface OutlinePoint {

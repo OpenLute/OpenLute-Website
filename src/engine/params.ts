@@ -1,6 +1,6 @@
 /**
  * OL-R1 reference defaults, derived formulas, and pure geometry checks.
- * Ported from openlute-freecad `openlute/params.py`. No DOM, no FreeCAD.
+ * Ported from OpenLute FreeCAD `openlute/params.py`. No DOM, no FreeCAD.
  */
 import { evaluateDerived } from "./evaluate";
 import { PARAM_KIND, PARAM_ROWS } from "./rows";

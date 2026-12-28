@@ -1,6 +1,6 @@
 /**
  * Print-bed fit from estimated part footprints, with Z rotation.
- * Bed-fit math matches openlute-freecad `openlute/printability.py`.
+ * Bed-fit math matches OpenLute FreeCAD `openlute/printability.py`.
  * Part silhouettes are derived from LuteParams and the body B-spline
  * (no STL / FreeCAD here).
  */

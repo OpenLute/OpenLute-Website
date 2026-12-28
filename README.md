@@ -11,7 +11,7 @@ the 7-course OL-R1 Renaissance lute (preset `R7`); `R8`, `R6-travel`,
 `R7-travel`, and `R7-slim` are additional parametric variants derived from it.
 
 Parameter formulas, presets, tested limits, the body outline, and the
-`openlute.build` CLI come from Matt's `openlute-freecad` reconstruction.
+`openlute.build` CLI come from the OpenLute FreeCAD reconstruction.
 
 ## Status
 
@@ -67,6 +67,8 @@ python3 -m openlute.build --preset R7 [--set key=value ...] [--bed WxDxH] [--mar
 ```
 npm ci
 npm run typecheck
+npm run lint
+npm run format:check
 npm test
 npm run build
 npm run test:e2e

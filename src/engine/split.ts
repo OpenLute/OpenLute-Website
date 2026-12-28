@@ -1,6 +1,6 @@
 /**
  * Centreline-split analysis for wide soundboard and bowl parts.
- * Grounded in openlute-freecad bed-fit rules: usable XY is bed minus 2×margin,
+ * Grounded in the OpenLute FreeCAD bed-fit rules: usable XY is bed minus 2×margin,
  * parts may rotate about Z, and a body wider than the usable bed needs a
  * centreline split of SoundboardBottom/Top and BowlBottom/Top.
  * Pure TypeScript: no DOM.

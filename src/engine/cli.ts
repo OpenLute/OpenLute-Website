@@ -1,6 +1,6 @@
 /**
  * Deterministic `python3 -m openlute.build` command generator.
- * Flags match openlute-freecad `openlute/build.py`.
+ * Flags match OpenLute FreeCAD `openlute/build.py`.
  */
 import { computeParams } from "./params";
 import { resolvePreset } from "./presets";
