@@ -896,7 +896,9 @@ export function mountApp(root: HTMLElement): void {
       fitStatus.textContent = "Bed fit unavailable until parameters evaluate.";
     } else if (view.printability.fits) {
       const parts =
-        chosenSplitPack() === undefined ? "estimated parts" : "split-layout parts";
+        currentBakedPack() === undefined
+          ? "estimated parts"
+          : `${view.printability.parts.length} parts`;
       fitStatus.textContent = `All ${parts} fit the usable bed (${formatMm(view.printability.usable.x)} × ${formatMm(view.printability.usable.y)} × ${formatMm(view.printability.usable.z)}).`;
     } else {
       fitStatus.textContent =
@@ -1212,15 +1214,19 @@ export function mountApp(root: HTMLElement): void {
     return packForLayout(currentBakedPacks(), stlLayoutId);
   }
 
-  /** The chosen split pack: its parts differ from the estimated full-size ones. */
+  /** The chosen pack when it is a split layout, already cut to size. */
   function chosenSplitPack(): PresetMeshPack | undefined {
     const pack = currentBakedPack();
     return pack?.layoutId === "split" ? pack : undefined;
   }
 
   function currentView(): SessionView {
-    const pack = chosenSplitPack();
-    return evaluateSession(state, pack === undefined ? undefined : packPartBoxes(pack));
+    const pack = currentBakedPack();
+    return evaluateSession(
+      state,
+      pack === undefined ? undefined : packPartBoxes(pack),
+      chosenSplitPack() !== undefined,
+    );
   }
 
   function renderCadBadge(): void {

@@ -74,7 +74,8 @@ function metricValue(params: LuteParams, key: CompareMetricKey): number {
 /**
  * Exact parameter and derived-metric deltas between the current configuration
  * and a comparison baseline, plus plate count and bed-fit / split status.
- * `currentParts` replaces the estimated parts of the current configuration.
+ * `currentParts` replaces the estimated parts of the current configuration, and
+ * `currentCutToSize` marks them as already split.
  */
 export function compareConfigurations(
   current: LuteParams,
@@ -82,6 +83,7 @@ export function compareConfigurations(
   bed: BedSize = DEFAULT_BED,
   margin: number = DEFAULT_MARGIN,
   currentParts?: readonly PartBox[],
+  currentCutToSize: boolean = false,
 ): ComparisonReport {
   const metrics: CompareMetric[] = COMPARE_METRIC_KEYS.map((key) => {
     const currentValue = metricValue(current, key);
@@ -96,7 +98,13 @@ export function compareConfigurations(
     };
   });
 
-  const currentPrint = checkPrintability(current, bed, margin, currentParts);
+  const currentPrint = checkPrintability(
+    current,
+    bed,
+    margin,
+    currentParts,
+    currentCutToSize,
+  );
   const baselinePrint = checkPrintability(baseline, bed, margin);
   const currentSplit = analyzeCentrelineSplit(current, bed, margin);
   const baselineSplit = analyzeCentrelineSplit(baseline, bed, margin);
@@ -123,7 +131,7 @@ export function compareConfigurations(
     status: {
       currentFits: currentPrint.fits,
       baselineFits: baselinePrint.fits,
-      currentNeedsCentrelineSplit: currentParts === undefined && currentSplit.needed,
+      currentNeedsCentrelineSplit: !currentCutToSize && currentSplit.needed,
       baselineNeedsCentrelineSplit: baselineSplit.needed,
       currentPlates: currentLayout.plates,
       baselinePlates: baselineLayout.plates,

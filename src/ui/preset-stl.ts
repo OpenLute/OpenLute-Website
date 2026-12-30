@@ -21,6 +21,8 @@ export interface PresetPartAsset {
   readonly sizeBytes: number;
   /** Convex outline on the print bed, in mm, as the part lies in its STL. */
   readonly outline: readonly (readonly [number, number])[];
+  /** Its real shape from above: closed loops for the edge and every hole. */
+  readonly shape: readonly (readonly (readonly [number, number])[])[];
   readonly heightMm: number;
 }
 
@@ -148,10 +150,7 @@ function readBoolean(record: Record<string, unknown>, key: string): boolean {
   return value;
 }
 
-function readOutline(
-  record: Record<string, unknown>,
-): readonly (readonly [number, number])[] {
-  const value = record.outline;
+function readOutline(value: unknown): readonly (readonly [number, number])[] {
   if (!Array.isArray(value) || value.length < 3) {
     throw new Error("preset manifest part needs an outline");
   }
@@ -161,6 +160,13 @@ function readOutline(
     }
     return [point[0], point[1]] as [number, number];
   });
+}
+
+function readShape(value: unknown): PresetPartAsset["shape"] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error("preset manifest part needs a shape");
+  }
+  return value.map(readOutline);
 }
 
 function parsePart(value: unknown): PresetPartAsset {
@@ -177,7 +183,8 @@ function parsePart(value: unknown): PresetPartAsset {
     partTag: partTag as BodyPartTag,
     file: readString(value, "file"),
     sizeBytes: readNumber(value, "sizeBytes"),
-    outline: readOutline(value),
+    outline: readOutline(value.outline),
+    shape: readShape(value.shape),
     heightMm: readNumber(value, "heightMm"),
   };
 }
@@ -251,14 +258,22 @@ export function packPartBoxes(pack: PresetMeshPack): PartBox[] {
   return pack.parts.map((part) => {
     const xs = part.outline.map(([x]) => x);
     const ys = part.outline.map(([, y]) => y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
     return {
       name: part.id,
       size: {
-        x: Math.max(...xs) - Math.min(...xs),
+        x: maxX - minX,
         y: Math.max(...ys) - Math.min(...ys),
         z: part.heightMm,
       },
       cornersXY: part.outline,
+      shapeXY: part.shape,
+      // The lute's centreline is Y = 0 in the STLs.
+      centreline: [
+        [minX, 0],
+        [maxX, 0],
+      ],
     };
   });
 }

@@ -120,6 +120,37 @@ describe("preset STL manifest helpers", () => {
     expect(boxes.get("Pegbox")?.size.z).toBeCloseTo(185, 1);
   });
 
+  it("traces the real part shapes, with the rosette and the bowl's glue strip", () => {
+    const manifest = parsePresetMeshManifest(manifestJson);
+    const split = packForLayout(bakedPacksForPreset(manifest, "R7-travel"), "split");
+    const parts = new Map((split?.parts ?? []).map((part) => [part.id, part]));
+
+    // Seam edge at y = 0, with a strip that steps out to y = 12.
+    const seam = (parts.get("BowlTopBass")?.shape ?? [])
+      .flat()
+      .filter(([, y]) => y > -0.3);
+    expect(seam).not.toHaveLength(0);
+    for (const [, y] of seam) {
+      expect(Math.min(Math.abs(y), Math.abs(y - 12))).toBeLessThan(0.3);
+    }
+
+    for (const pack of Object.values(manifest.presets).flat()) {
+      const rosettes = pack.parts.filter((part) => part.shape.length > 20);
+      expect(rosettes.map((part) => part.id)).toEqual([
+        pack.layoutId === "split" ? "SoundboardTopMain" : "SoundboardTop",
+      ]);
+      for (const part of pack.parts) {
+        const drawn = part.shape.flat();
+        for (const axis of [0, 1] as const) {
+          const real = part.outline.map((point) => point[axis]);
+          const shown = drawn.map((point) => point[axis]);
+          expect(Math.abs(Math.min(...shown) - Math.min(...real))).toBeLessThan(0.3);
+          expect(Math.abs(Math.max(...shown) - Math.max(...real))).toBeLessThan(0.3);
+        }
+      }
+    }
+  });
+
   it("falls back to the default layout when a preset lacks the chosen one", () => {
     const manifest = parsePresetMeshManifest(manifestJson);
     const travel = bakedPacksForPreset(manifest, "R7-travel");

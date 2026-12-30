@@ -137,13 +137,14 @@ function geometryStatus(params: LuteParams): GeometryCheckStatus[] {
 }
 
 /**
- * `readyParts` are the real parts of a layout that is already cut to size. They
- * replace the estimated full-size parts in the bed check, and no centreline
- * split is suggested for them.
+ * `realParts` replaces the estimated parts in the bed check when the STLs of
+ * this configuration exist. No centreline split is suggested for parts that
+ * are already `cutToSize`.
  */
 export function evaluateSession(
   state: SessionState,
-  readyParts?: readonly PartBox[],
+  realParts?: readonly PartBox[],
+  cutToSize: boolean = false,
 ): SessionView {
   const resolved = resolvePreset(state.preset);
   const presetParams = computeParams(resolved.overrides);
@@ -162,17 +163,17 @@ export function evaluateSession(
   const printability =
     params === undefined
       ? undefined
-      : checkPrintability(params, state.bed, state.margin, readyParts);
+      : checkPrintability(params, state.bed, state.margin, realParts, cutToSize);
   const layout =
     params === undefined
       ? undefined
-      : layoutPrintPlates(params, state.bed, state.margin, undefined, readyParts);
+      : layoutPrintPlates(params, state.bed, state.margin, undefined, realParts);
   const outline =
     params === undefined
       ? []
       : sampleOutline(params.body_length, params.body_width, OUTLINE_SAMPLES);
   const split =
-    params === undefined || readyParts !== undefined
+    params === undefined || cutToSize
       ? undefined
       : analyzeCentrelineSplit(params, state.bed, state.margin);
 
@@ -191,7 +192,8 @@ export function evaluateSession(
           compareParams,
           state.bed,
           state.margin,
-          readyParts,
+          realParts,
+          cutToSize,
         );
 
   return {

@@ -806,18 +806,18 @@ h2 {
   stroke-dasharray: 5 3;
 }
 
-.bed-part polygon {
+.bed-part .bed-part-shape {
   stroke: #1a130c;
   stroke-width: 0.8;
 }
 
-.bed-part.is-overflow polygon {
+.bed-part.is-overflow .bed-part-shape {
   stroke: #e08a6d;
   stroke-width: 1.6;
   fill: #7a3b2c;
 }
 
-.bed-part.is-split polygon {
+.bed-part.is-split .bed-part-shape {
   stroke: #f0c98a;
   stroke-dasharray: 4 2;
 }

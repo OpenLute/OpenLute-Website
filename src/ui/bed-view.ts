@@ -53,6 +53,15 @@ function polygonPoints(part: PlacedPart, bedDepth: number): string {
   return part.cornersXY.map(([x, y]) => `${x},${bedDepth - y}`).join(" ");
 }
 
+function shapePath(loops: readonly (readonly Point2[])[], bedDepth: number): string {
+  return loops
+    .map(
+      (loop) =>
+        `M${loop.map(([x, y]) => `${x.toFixed(2)},${(bedDepth - y).toFixed(2)}`).join("L")}Z`,
+    )
+    .join("");
+}
+
 function centroid(points: readonly Point2[]): Point2 {
   if (points.length === 0) {
     return [0, 0];
@@ -148,12 +157,20 @@ export function renderBed(
       "data-testid": `bed-part-${part.name}`,
       "data-vertices": String(part.cornersXY.length),
     });
+    const look = {
+      class: "bed-part-shape",
+      fill: PART_COLORS[part.name] ?? "#c4a574",
+      "data-testid": `bed-polygon-${part.name}`,
+    };
     group.append(
-      svgEl("polygon", {
-        points: polygonPoints(part, bed[1]),
-        fill: PART_COLORS[part.name] ?? "#c4a574",
-        "data-testid": `bed-polygon-${part.name}`,
-      }),
+      part.shapeXY === undefined
+        ? svgEl("polygon", { ...look, points: polygonPoints(part, bed[1]) })
+        : svgEl("path", {
+            ...look,
+            d: shapePath(part.shapeXY, bed[1]),
+            "fill-rule": "evenodd",
+            "data-loops": String(part.shapeXY.length),
+          }),
     );
     if (halved) {
       const guide = part.splitGuide;
