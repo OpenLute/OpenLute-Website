@@ -1,0 +1,131 @@
+{
+  "repository": "https://github.com/OpenLute/OpenLute",
+  "commit": "82a0ac6aebe2c7734a6cc06a5b3d7cf401a043ba",
+  "root": "instruments/renaissance/OL-R1",
+  "license": "CERN-OHL-S-2.0",
+  "presets": [
+    {
+      "id": "r7",
+      "name": "R7",
+      "label": "R7 (OL-R1 7-course)",
+      "layouts": [
+        {
+          "id": "fusion",
+          "label": "Fusion original (recommended)",
+          "parts": "fusion",
+          "folder": "7-course/original-fusion/printable",
+          "output": "r7/fusion",
+          "zip": "OL-R1_fusion-original_all_stls.zip",
+          "bedMm": 300,
+          "printed": true,
+          "status": "Printed and strung. It has held string tension for months."
+        },
+        {
+          "id": "full",
+          "label": "FreeCAD version",
+          "parts": "full",
+          "folder": "7-course/printable/bed-305",
+          "output": "r7",
+          "zip": "R7_all_stls.zip",
+          "bedMm": 300,
+          "printed": false,
+          "status": "Not printed yet. Use parts from one version only."
+        }
+      ]
+    },
+    {
+      "id": "r8",
+      "name": "R8",
+      "label": "R8 (8-course)",
+      "layouts": [
+        {
+          "id": "full",
+          "label": "Full",
+          "parts": "full",
+          "folder": "8-course/printable/bed-305",
+          "output": "r8",
+          "zip": "R8_all_stls.zip",
+          "bedMm": 300,
+          "printed": false,
+          "status": "Not printed yet."
+        }
+      ]
+    },
+    {
+      "id": "r6-travel",
+      "name": "R6-travel",
+      "label": "R6-travel (6-course travel)",
+      "layouts": [
+        {
+          "id": "full",
+          "label": "Full",
+          "parts": "full",
+          "folder": "6-course-travel/printable/bed-305",
+          "output": "r6-travel",
+          "zip": "R6-travel_all_stls.zip",
+          "bedMm": 275,
+          "printed": false,
+          "status": "Not printed yet."
+        },
+        {
+          "id": "split",
+          "label": "Split (220 mm)",
+          "parts": "split",
+          "folder": "6-course-travel/printable/bed-220",
+          "output": "r6-travel/split-220",
+          "zip": "R6-travel-split-220_all_stls.zip",
+          "bedMm": 220,
+          "printed": false,
+          "status": "Not printed yet. The large body parts are cut to fit and glued back together. How the extra seams hold up under string tension is untested, so print the full layout if your bed is big enough."
+        }
+      ]
+    },
+    {
+      "id": "r7-travel",
+      "name": "R7-travel",
+      "label": "R7-travel (7-course travel)",
+      "layouts": [
+        {
+          "id": "full",
+          "label": "Full",
+          "parts": "full",
+          "folder": "7-course-travel/printable/bed-305",
+          "output": "r7-travel",
+          "zip": "R7-travel_all_stls.zip",
+          "bedMm": 275,
+          "printed": true,
+          "status": "Printed, but not assembled or strung yet."
+        },
+        {
+          "id": "split",
+          "label": "Split (220 mm)",
+          "parts": "split",
+          "folder": "7-course-travel/printable/bed-220",
+          "output": "r7-travel/split-220",
+          "zip": "R7-travel-split-220_all_stls.zip",
+          "bedMm": 220,
+          "printed": false,
+          "status": "Not printed yet. The large body parts are cut to fit and glued back together. How the extra seams hold up under string tension is untested, so print the full layout if your bed is big enough."
+        }
+      ]
+    },
+    {
+      "id": "r7-slim",
+      "name": "R7-slim",
+      "label": "R7-slim (7-course slim)",
+      "layouts": [
+        {
+          "id": "full",
+          "label": "Full",
+          "parts": "full",
+          "folder": "7-course-slim/printable/bed-305",
+          "output": "r7-slim",
+          "zip": "R7-slim_all_stls.zip",
+          "bedMm": 275,
+          "printed": false,
+          "status": "Not printed yet."
+        }
+      ]
+    }
+  ]
+}

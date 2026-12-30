@@ -3,9 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  bakedPackForPreset,
+  bakedPacksForPreset,
   fetchPresetMeshManifest,
   isExactPresetMatch,
+  packForLayout,
   parsePresetMeshManifest,
   presetAssetUrl,
   presetIdFromName,
@@ -18,66 +19,98 @@ const manifestJson = JSON.parse(
   readFileSync(join(repoRoot, "public/presets/manifest.json"), "utf8"),
 ) as unknown;
 
+const sourceConfig = JSON.parse(
+  readFileSync(join(repoRoot, "openlute-source.json"), "utf8"),
+) as { commit: string };
+
 afterEach(() => {
   resetPresetMeshManifestCache();
   vi.unstubAllGlobals();
 });
 
 describe("preset STL manifest helpers", () => {
-  it("parses baked 16-part packs for all five presets", () => {
+  it("lists each preset's layouts with the recommended one first", () => {
     const manifest = parsePresetMeshManifest(manifestJson);
-    const expected = [
-      ["r7", "R7 (OL-R1 7-course)", "r7/R7_all_stls.zip"],
-      ["r8", "R8 (8-course)", "r8/R8_all_stls.zip"],
-      ["r6-travel", "R6-travel (6-course travel)", "r6-travel/R6-travel_all_stls.zip"],
-      ["r7-travel", "R7-travel (7-course travel)", "r7-travel/R7-travel_all_stls.zip"],
-      ["r7-slim", "R7-slim (7-course slim)", "r7-slim/R7-slim_all_stls.zip"],
-    ] as const;
-    const partIds = [
-      "Neck",
-      "Pegbox",
-      "Fretboard",
-      "Nut",
-      "SoundboardBottom",
-      "SoundboardTop",
-      "BottomBrace1",
-      "BottomBrace2",
-      "BottomBrace3",
-      "BottomBrace4",
-      "TopBrace1",
-      "TopBrace2",
-      "SoundboardConnector",
-      "BowlBottom",
-      "BowlTop",
-      "StrapHandle",
-    ];
-    for (const [presetId, label, zipFile] of expected) {
-      const pack = manifest.presets[presetId];
-      expect(pack).toBeDefined();
-      if (pack === undefined) {
-        continue;
-      }
-      expect(pack.presetId).toBe(presetId);
-      expect(pack.label).toBe(label);
+    const summary = Object.values(manifest.presets)
+      .flat()
+      .map((pack) => [
+        pack.presetId,
+        pack.layoutId,
+        pack.zipFile,
+        pack.parts.length,
+        pack.printed,
+      ]);
+    expect(summary).toEqual([
+      ["r7", "fusion", "r7/fusion/OL-R1_fusion-original_all_stls.zip", 16, true],
+      ["r7", "full", "r7/R7_all_stls.zip", 16, false],
+      ["r8", "full", "r8/R8_all_stls.zip", 16, false],
+      ["r6-travel", "full", "r6-travel/R6-travel_all_stls.zip", 16, false],
+      [
+        "r6-travel",
+        "split",
+        "r6-travel/split-220/R6-travel-split-220_all_stls.zip",
+        21,
+        false,
+      ],
+      ["r7-travel", "full", "r7-travel/R7-travel_all_stls.zip", 16, true],
+      [
+        "r7-travel",
+        "split",
+        "r7-travel/split-220/R7-travel-split-220_all_stls.zip",
+        21,
+        false,
+      ],
+      ["r7-slim", "full", "r7-slim/R7-slim_all_stls.zip", 16, false],
+    ]);
+  });
+
+  it("credits each layout to its own folder at the pinned commit", () => {
+    const manifest = parsePresetMeshManifest(manifestJson);
+    const root = `https://github.com/OpenLute/OpenLute/tree/${sourceConfig.commit}/instruments/renaissance/OL-R1`;
+    const sources = Object.values(manifest.presets)
+      .flat()
+      .map((pack) => pack.source);
+    expect(sourceConfig.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(sources).toEqual([
+      `${root}/7-course/original-fusion/printable`,
+      `${root}/7-course/printable/bed-305`,
+      `${root}/8-course/printable/bed-305`,
+      `${root}/6-course-travel/printable/bed-305`,
+      `${root}/6-course-travel/printable/bed-220`,
+      `${root}/7-course-travel/printable/bed-305`,
+      `${root}/7-course-travel/printable/bed-220`,
+      `${root}/7-course-slim/printable/bed-305`,
+    ]);
+  });
+
+  it("says when a layout has not been printed", () => {
+    const manifest = parsePresetMeshManifest(manifestJson);
+    for (const pack of Object.values(manifest.presets).flat()) {
       expect(pack.license).toBe("CERN-OHL-S-2.0");
-      expect(pack.parts).toHaveLength(16);
-      expect(pack.parts.map((part) => part.id)).toEqual(partIds);
-      expect(pack.zipFile).toBe(zipFile);
-      expect(pack.zipSizeBytes).toBeGreaterThan(0);
-      expect(pack.parts.every((part) => part.sizeBytes > 0)).toBe(true);
+      expect(pack.status.startsWith("Not printed yet.")).toBe(!pack.printed);
     }
-    expect(bakedPackForPreset(manifest, "R7")?.presetId).toBe("r7");
-    expect(bakedPackForPreset(manifest, "R8")?.presetId).toBe("r8");
-    expect(bakedPackForPreset(manifest, "R6-travel")?.presetId).toBe("r6-travel");
-    expect(bakedPackForPreset(manifest, "R7-travel")?.presetId).toBe("r7-travel");
-    expect(bakedPackForPreset(manifest, "R7-slim")?.presetId).toBe("r7-slim");
+  });
+
+  it("falls back to the default layout when a preset lacks the chosen one", () => {
+    const manifest = parsePresetMeshManifest(manifestJson);
+    const travel = bakedPacksForPreset(manifest, "R7-travel");
+    expect(packForLayout(travel, undefined)?.layoutId).toBe("full");
+    expect(packForLayout(travel, "split")?.layoutId).toBe("split");
+    const r7 = bakedPacksForPreset(manifest, "R7");
+    expect(packForLayout(r7, "split")?.layoutId).toBe("fusion");
+    expect(packForLayout(bakedPacksForPreset(manifest, "unknown"), "full")).toBe(
+      undefined,
+    );
   });
 
   it("rejects a malformed manifest", () => {
     expect(() => parsePresetMeshManifest({})).toThrow(/presets object/);
     expect(() =>
-      parsePresetMeshManifest({ presets: { r7: { presetId: "r8" } } }),
+      parsePresetMeshManifest({ presets: { r7: [{ presetId: "r8" }] } }),
     ).toThrow(/does not match/);
+    expect(() => parsePresetMeshManifest({ presets: { r7: [] } })).toThrow(
+      /array of layouts/,
+    );
   });
 
   it("maps session preset names onto manifest ids", () => {
@@ -101,6 +134,9 @@ describe("preset STL manifest helpers", () => {
     expect(presetAssetUrl("r7/R7_BowlBottom.stl", "/")).toBe(
       "/presets/r7/R7_BowlBottom.stl",
     );
+    expect(presetAssetUrl("r7/fusion/OL_R1_Strap Handle.stl", "/")).toBe(
+      "/presets/r7/fusion/OL_R1_Strap%20Handle.stl",
+    );
     expect(presetManifestUrl("/subpath/")).toBe("/subpath/presets/manifest.json");
     expect(presetAssetUrl("r7/R7_all_stls.zip", "/subpath")).toBe(
       "/subpath/presets/r7/R7_all_stls.zip",
@@ -116,7 +152,7 @@ describe("preset STL manifest helpers", () => {
     });
     const first = await fetchPresetMeshManifest(fetchImpl, "/");
     const second = await fetchPresetMeshManifest(fetchImpl, "/");
-    expect(first.presets.r7?.parts).toHaveLength(16);
+    expect(first.presets.r7?.[0]?.parts).toHaveLength(16);
     expect(second).toBe(first);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(fetchImpl).toHaveBeenCalledWith("/presets/manifest.json");

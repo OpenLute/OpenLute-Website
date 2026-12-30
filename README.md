@@ -29,9 +29,23 @@ Three.js WebGL orbit controls, and camera presets, generated from the same
 evaluated parameters and B-spline outline as the 2D view.
 
 **CAD STL presets:** unmodified `R7`, `R8`, `R6-travel`, `R7-travel`, and
-`R7-slim` show the real 16-part FreeCAD assembly for that preset and offer
-direct STL / zip downloads (CERN-OHL-S-2.0). Tweaking any parameter switches
-back to the live parametric preview.
+`R7-slim` show the real CAD parts for that preset and offer direct STL / zip
+downloads (CERN-OHL-S-2.0) with their build status. `R7` offers the Fusion
+original (the default) and the FreeCAD version; the travel presets offer a full
+layout and a split one for 220 mm beds. Tweaking any parameter switches back to
+the live parametric preview.
+
+## Preset STLs
+
+The STLs are not stored here. `npm run dev`, `npm run build` and `npm test` first
+run `scripts/fetch-presets.mjs`, which uses git to fetch them from the
+OpenLute/OpenLute commit pinned in `openlute-source.json` and writes the files,
+zips and `manifest.json` to `public/presets/` (not committed). It needs network
+access to GitHub the first time and after the pin changes.
+
+To publish newer STLs, change `commit` in `openlute-source.json` to the full
+commit ID, and update the `status` and `printed` values there if they changed.
+The build fails if a folder's parts are not the expected ones.
 
 **Build Guide & Docs:** the upstream OL-R1 7-course overview, build guide,
 hardware list, and safety notes, bundled with the site (CERN-OHL-S-2.0; see

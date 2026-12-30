@@ -7,12 +7,13 @@ import {
   type LuteParams,
 } from "../engine";
 import { renderBed } from "./bed-view";
-import { loadPresetStlGroup } from "./body3d-stl";
+import { loadPresetStlGroup, presetPackKey } from "./body3d-stl";
 import { createBody3dView, type CameraPreset } from "./body3d-view";
 import {
-  bakedPackForPreset,
+  bakedPacksForPreset,
   fetchPresetMeshManifest,
   isExactPresetMatch,
+  packForLayout,
   presetAssetUrl,
   presetIdFromName,
   type PresetMeshManifest,
@@ -83,13 +84,18 @@ function must<T extends Element>(root: ParentNode, selector: string): T {
   return node as T;
 }
 
-function stlAttribution(description: string): HTMLElement {
+function stlAttribution(
+  description: string,
+  sourceUrl: string = OPENLUTE_REPO_URL,
+): HTMLElement {
   return el(
     "p",
     { class: "panel-note stl-attribution", "data-testid": "stl-attribution" },
     [
       `${description}, licensed `,
       externalLink(OPENLUTE_LICENSE_URL, ["CERN-OHL-S-2.0"]),
+      ". ",
+      externalLink(sourceUrl, ["Source files on GitHub"]),
       ".",
     ],
   );
@@ -103,7 +109,8 @@ export function mountApp(root: HTMLElement): void {
   let outlineMode: "2d" | "3d" = "2d";
   let cadLoadToken = 0;
   let cadStatus: "loading" | "stl" | "live" = "live";
-  let loadedCadPresetId: string | undefined;
+  let loadedCadPack: PresetMeshPack | undefined;
+  let stlLayoutId: string | undefined;
   let manifest: PresetMeshManifest | undefined;
   let stlDownloadsOpen = true;
 
@@ -1143,6 +1150,19 @@ export function mountApp(root: HTMLElement): void {
         text: `Body width ${formatMm(split.bodyWidthMm, 2)} exceeds the usable ${formatMm(split.usableWidthMm)} bed by ${formatMm(split.overflowMm)}. Print the bowl and soundboard as centreline halves, or use a bed at least ${formatMm(split.minBedWidthUnsplitMm)} wide.`,
       }),
     );
+    const readyMade = currentBakedPacks().find((pack) => pack.layoutId === "split");
+    if (
+      readyMade !== undefined &&
+      Math.min(state.bed[0], state.bed[1]) >= readyMade.bedMm &&
+      state.margin <= 3
+    ) {
+      host.append(
+        el("p", {
+          class: "ready-made-split",
+          text: `A split layout for ${readyMade.bedMm} mm beds is ready to download under STL Downloads. ${readyMade.printed ? "" : "It has not been printed yet."}`.trim(),
+        }),
+      );
+    }
   }
 
   const body3d = createBody3dView(must<HTMLElement>(root, "#body3d-stage"));
@@ -1158,26 +1178,31 @@ export function mountApp(root: HTMLElement): void {
     return `${(size / (1024 * 1024)).toFixed(2)} MB`;
   }
 
-  function currentBakedPack(): PresetMeshPack | undefined {
+  function currentBakedPacks(): readonly PresetMeshPack[] {
     if (manifest === undefined) {
-      return undefined;
+      return [];
     }
     const presetId = presetIdFromName(state.preset);
     if (presetId === undefined || !isExactPresetMatch(state, presetId)) {
-      return undefined;
+      return [];
     }
-    return bakedPackForPreset(manifest, state.preset);
+    return bakedPacksForPreset(manifest, state.preset);
+  }
+
+  function currentBakedPack(): PresetMeshPack | undefined {
+    return packForLayout(currentBakedPacks(), stlLayoutId);
   }
 
   function renderCadBadge(): void {
     const badge = must<HTMLElement>(root, "#cad-status-badge");
+    badge.hidden = outlineMode === "2d";
     if (cadStatus === "loading") {
       badge.textContent = "Loading STL…";
       badge.className = "pill cad-status-badge";
       return;
     }
     if (cadStatus === "stl") {
-      badge.textContent = "CAD STL (16 parts)";
+      badge.textContent = `CAD STL (${loadedCadPack?.parts.length ?? 0} parts)`;
       badge.className = "pill cad-status-badge ok";
       return;
     }
@@ -1195,15 +1220,47 @@ export function mountApp(root: HTMLElement): void {
       return;
     }
 
-    const pack = currentBakedPack();
+    const packs = currentBakedPacks();
+    const pack = packForLayout(packs, stlLayoutId);
     if (pack !== undefined) {
+      if (packs.length > 1) {
+        const choice = el("div", {
+          class: "view-toggle stl-layout-toggle",
+          role: "group",
+          "aria-label": "Print layout",
+          "data-testid": "stl-layouts",
+        });
+        for (const option of packs) {
+          const active = option === pack;
+          choice.append(
+            el("button", {
+              type: "button",
+              class: `view-toggle-btn${active ? " is-active" : ""}`,
+              "data-stl-layout": option.layoutId,
+              "data-testid": `stl-layout-${option.layoutId}`,
+              "aria-pressed": active ? "true" : "false",
+              text: option.layoutLabel,
+            }),
+          );
+        }
+        stlContents.append(choice);
+      }
+      stlContents.append(
+        el("p", { class: "stl-status", "data-testid": "stl-status" }, [
+          el("strong", {
+            text: `${pack.parts.length} parts for a ${pack.bedMm} × ${pack.bedMm} mm bed or larger. `,
+          }),
+          pack.status,
+        ]),
+      );
+
       const zipLink = el("a", {
         class: "stl-zip-link",
         href: presetAssetUrl(pack.zipFile),
         download: pack.zipFile.split("/").pop() ?? "stls.zip",
         "data-testid": "stl-download-zip",
       });
-      zipLink.textContent = `Download all 16 STLs (.zip) · ${formatBytes(pack.zipSizeBytes)}`;
+      zipLink.textContent = `Download all ${pack.parts.length} STLs (.zip) · ${formatBytes(pack.zipSizeBytes)}`;
       stlContents.append(zipLink);
 
       const list = el("details", {
@@ -1229,6 +1286,7 @@ export function mountApp(root: HTMLElement): void {
           pack.presetId === "r7"
             ? "Meshes of the official OpenLute OL-R1 (R7) design"
             : `Meshes of ${pack.label}, a parametric variant of the official OpenLute OL-R1 (R7) design`,
+          pack.source,
         ),
       );
       return;
@@ -1248,15 +1306,20 @@ export function mountApp(root: HTMLElement): void {
 
   function syncCadPreview(): void {
     const token = ++cadLoadToken;
-    const pack = currentBakedPack();
+    // The meshes are several MB, so they load only once the 3D view is open.
+    const pack = outlineMode === "3d" ? currentBakedPack() : undefined;
     if (pack === undefined) {
       cadStatus = "live";
-      loadedCadPresetId = undefined;
+      loadedCadPack = undefined;
       body3d.setCadGroup(undefined);
       renderCadBadge();
       return;
     }
-    if (cadStatus === "stl" && loadedCadPresetId === pack.presetId) {
+    if (
+      cadStatus === "stl" &&
+      loadedCadPack !== undefined &&
+      presetPackKey(loadedCadPack) === presetPackKey(pack)
+    ) {
       renderCadBadge();
       return;
     }
@@ -1268,7 +1331,7 @@ export function mountApp(root: HTMLElement): void {
           return;
         }
         cadStatus = "stl";
-        loadedCadPresetId = pack.presetId;
+        loadedCadPack = pack;
         body3d.setCadGroup(group);
         renderCadBadge();
         if (outlineMode === "3d") {
@@ -1387,6 +1450,21 @@ export function mountApp(root: HTMLElement): void {
   stlToggle.addEventListener("click", () => {
     stlDownloadsOpen = !stlDownloadsOpen;
     render();
+  });
+  stlContents.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const layoutId =
+      target.closest<HTMLButtonElement>("[data-stl-layout]")?.dataset.stlLayout;
+    if (layoutId === undefined) {
+      return;
+    }
+    stlLayoutId = layoutId;
+    render();
+    // render() rebuilt the buttons, so give keyboard users their place back.
+    must<HTMLButtonElement>(stlContents, `[data-stl-layout="${layoutId}"]`).focus();
   });
   must<HTMLElement>(root, "#body3d-frame").addEventListener("click", (event) => {
     const target = event.target;

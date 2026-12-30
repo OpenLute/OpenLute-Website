@@ -154,6 +154,10 @@ h2 {
   white-space: nowrap;
 }
 
+.cad-status-badge[hidden] {
+  display: none;
+}
+
 .view-toggle {
   display: inline-flex;
   padding: 3px;
@@ -633,6 +637,17 @@ h2 {
 
 .stl-downloads-contents[hidden] {
   display: none;
+}
+
+.stl-layout-toggle {
+  flex-wrap: wrap;
+  border-radius: 18px;
+  margin: 4px 0 0;
+}
+
+.stl-status {
+  margin: 10px 0;
+  font-size: 13px;
 }
 
 .stl-zip-link {

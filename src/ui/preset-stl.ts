@@ -1,6 +1,7 @@
 /**
- * Baked FreeCAD / OpenLute STL preset packs: manifest fetch, URL helpers,
- * and exact-preset matching for the CAD viewer / download panel.
+ * OpenLute STL preset packs: manifest fetch, URL helpers, and exact-preset
+ * matching for the CAD viewer / download panel. `scripts/fetch-presets.mjs`
+ * writes the packs and their manifest from the pinned OpenLute commit.
  *
  * Asset paths are resolved against Vite `BASE_URL` (`/` on
  * openlute.com), so a `VITE_BASE_PATH` subpath build also works.
@@ -23,6 +24,15 @@ export interface PresetPartAsset {
 export interface PresetMeshPack {
   readonly presetId: PresetId;
   readonly label: string;
+  /** One preset can come in several layouts, e.g. `full` and `split`. */
+  readonly layoutId: string;
+  readonly layoutLabel: string;
+  /** Smallest square print bed the parts fit, in mm. */
+  readonly bedMm: number;
+  readonly printed: boolean;
+  /** Build status in plain words. */
+  readonly status: string;
+  /** OpenLute folder the files came from, at the pinned commit. */
   readonly source: string;
   readonly license: string;
   readonly zipFile: string;
@@ -31,7 +41,7 @@ export interface PresetMeshPack {
 }
 
 export interface PresetMeshManifest {
-  readonly presets: Partial<Record<PresetId, PresetMeshPack>>;
+  readonly presets: Partial<Record<PresetId, readonly PresetMeshPack[]>>;
 }
 
 export interface PresetMatchState {
@@ -86,7 +96,7 @@ export function presetAssetUrl(
   baseUrl: string = viteBaseUrl(),
 ): string {
   const trimmed = relativePath.replace(/^\/+/, "");
-  return `${withTrailingSlash(baseUrl)}presets/${trimmed}`;
+  return `${withTrailingSlash(baseUrl)}presets/${encodeURI(trimmed)}`;
 }
 
 export function presetManifestUrl(baseUrl: string = viteBaseUrl()): string {
@@ -127,6 +137,14 @@ function readNumber(record: Record<string, unknown>, key: string): number {
   return value;
 }
 
+function readBoolean(record: Record<string, unknown>, key: string): boolean {
+  const value = record[key];
+  if (typeof value !== "boolean") {
+    throw new Error(`preset manifest missing boolean ${key}`);
+  }
+  return value;
+}
+
 function parsePart(value: unknown): PresetPartAsset {
   if (!isRecord(value)) {
     throw new Error("preset manifest part must be an object");
@@ -161,6 +179,11 @@ function parsePack(presetId: PresetId, value: unknown): PresetMeshPack {
   return {
     presetId,
     label: readString(value, "label"),
+    layoutId: readString(value, "layoutId"),
+    layoutLabel: readString(value, "layoutLabel"),
+    bedMm: readNumber(value, "bedMm"),
+    printed: readBoolean(value, "printed"),
+    status: readString(value, "status"),
     source: readString(value, "source"),
     license: readString(value, "license"),
     zipFile: readString(value, "zipFile"),
@@ -173,25 +196,34 @@ export function parsePresetMeshManifest(value: unknown): PresetMeshManifest {
   if (!isRecord(value) || !isRecord(value.presets)) {
     throw new Error("preset manifest must contain a presets object");
   }
-  const presets: Partial<Record<PresetId, PresetMeshPack>> = {};
-  for (const [key, pack] of Object.entries(value.presets)) {
+  const presets: Partial<Record<PresetId, readonly PresetMeshPack[]>> = {};
+  for (const [key, packs] of Object.entries(value.presets)) {
     if (!isPresetId(key)) {
       throw new Error(`preset manifest unknown preset id ${key}`);
     }
-    presets[key] = parsePack(key, pack);
+    if (!Array.isArray(packs) || packs.length === 0) {
+      throw new Error(`preset manifest ${key} needs an array of layouts`);
+    }
+    presets[key] = packs.map((pack) => parsePack(key, pack));
   }
   return { presets };
 }
 
-export function bakedPackForPreset(
+/** Every layout of a preset, the default one first. */
+export function bakedPacksForPreset(
   manifest: PresetMeshManifest,
   presetName: string,
-): PresetMeshPack | undefined {
+): readonly PresetMeshPack[] {
   const presetId = presetIdFromName(presetName);
-  if (presetId === undefined) {
-    return undefined;
-  }
-  return manifest.presets[presetId];
+  return presetId === undefined ? [] : (manifest.presets[presetId] ?? []);
+}
+
+/** The chosen layout, or the preset's default when it has no such layout. */
+export function packForLayout(
+  packs: readonly PresetMeshPack[],
+  layoutId: string | undefined,
+): PresetMeshPack | undefined {
+  return packs.find((pack) => pack.layoutId === layoutId) ?? packs[0];
 }
 
 export function resetPresetMeshManifestCache(): void {

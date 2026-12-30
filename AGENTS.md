@@ -21,9 +21,11 @@ Keep this engine faithful to those sources.
   `src/ui/body3d-scene.ts` adapts the pure `LuteBodyMesh` into Three.js groups;
   `src/ui/body3d-view.ts` owns the WebGL renderer. Keep `src/engine/` free of
   Three.js and DOM imports.
-  `src/ui/preset-stl.ts` loads `public/presets/manifest.json`; `src/ui/body3d-stl.ts`
-  assembles baked FreeCAD STL packs. Unmodified `R7`, `R8`, `R6-travel`,
-  `R7-travel`, and `R7-slim` preview those 16-part meshes and offer STL / zip
+  `scripts/fetch-presets.mjs` fills the uncommitted `public/presets/` from the
+  OpenLute commit pinned in `openlute-source.json`; never commit STLs here.
+  `src/ui/preset-stl.ts` loads the generated `manifest.json`; `src/ui/body3d-stl.ts`
+  assembles the STL packs, one per preset layout. Unmodified `R7`, `R8`,
+  `R6-travel`, `R7-travel`, and `R7-slim` preview those meshes and offer STL / zip
   downloads; any slider tweak falls back to the live parametric group.
 - `src/docs/ol-r1/` — verbatim upstream OpenLute documents (see
   `src/docs/SOURCE.md`); do not edit or reformat them. `src/ui/markdown.ts` parses
