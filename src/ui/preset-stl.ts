@@ -7,7 +7,7 @@
  * openlute.com), so a `VITE_BASE_PATH` subpath build also works.
  */
 import { canonicalPresetName } from "../engine";
-import type { BodyPartTag } from "../engine";
+import type { BodyPartTag, PartBox } from "../engine";
 
 export const PRESET_IDS = ["r7", "r8", "r6-travel", "r7-travel", "r7-slim"] as const;
 
@@ -19,6 +19,9 @@ export interface PresetPartAsset {
   readonly partTag: BodyPartTag;
   readonly file: string;
   readonly sizeBytes: number;
+  /** Convex outline on the print bed, in mm, as the part lies in its STL. */
+  readonly outline: readonly (readonly [number, number])[];
+  readonly heightMm: number;
 }
 
 export interface PresetMeshPack {
@@ -145,6 +148,21 @@ function readBoolean(record: Record<string, unknown>, key: string): boolean {
   return value;
 }
 
+function readOutline(
+  record: Record<string, unknown>,
+): readonly (readonly [number, number])[] {
+  const value = record.outline;
+  if (!Array.isArray(value) || value.length < 3) {
+    throw new Error("preset manifest part needs an outline");
+  }
+  return value.map((point: unknown) => {
+    if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) {
+      throw new Error("preset manifest outline needs [x, y] points");
+    }
+    return [point[0], point[1]] as [number, number];
+  });
+}
+
 function parsePart(value: unknown): PresetPartAsset {
   if (!isRecord(value)) {
     throw new Error("preset manifest part must be an object");
@@ -159,6 +177,8 @@ function parsePart(value: unknown): PresetPartAsset {
     partTag: partTag as BodyPartTag,
     file: readString(value, "file"),
     sizeBytes: readNumber(value, "sizeBytes"),
+    outline: readOutline(value),
+    heightMm: readNumber(value, "heightMm"),
   };
 }
 
@@ -224,6 +244,23 @@ export function packForLayout(
   layoutId: string | undefined,
 ): PresetMeshPack | undefined {
   return packs.find((pack) => pack.layoutId === layoutId) ?? packs[0];
+}
+
+/** The real parts of a pack, for the bed check. */
+export function packPartBoxes(pack: PresetMeshPack): PartBox[] {
+  return pack.parts.map((part) => {
+    const xs = part.outline.map(([x]) => x);
+    const ys = part.outline.map(([, y]) => y);
+    return {
+      name: part.id,
+      size: {
+        x: Math.max(...xs) - Math.min(...xs),
+        y: Math.max(...ys) - Math.min(...ys),
+        z: part.heightMm,
+      },
+      cornersXY: part.outline,
+    };
+  });
 }
 
 export function resetPresetMeshManifestCache(): void {

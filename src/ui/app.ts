@@ -14,6 +14,7 @@ import {
   fetchPresetMeshManifest,
   isExactPresetMatch,
   packForLayout,
+  packPartBoxes,
   presetAssetUrl,
   presetIdFromName,
   type PresetMeshManifest,
@@ -683,7 +684,7 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function render(): void {
-    const view = evaluateSession(state);
+    const view = currentView();
     const params = view.params;
 
     must<HTMLElement>(root, "#preset-description").textContent = view.presetDescription;
@@ -894,7 +895,9 @@ export function mountApp(root: HTMLElement): void {
     if (view.printability === undefined) {
       fitStatus.textContent = "Bed fit unavailable until parameters evaluate.";
     } else if (view.printability.fits) {
-      fitStatus.textContent = `All estimated parts fit the usable bed (${formatMm(view.printability.usable.x)} × ${formatMm(view.printability.usable.y)} × ${formatMm(view.printability.usable.z)}).`;
+      const parts =
+        chosenSplitPack() === undefined ? "estimated parts" : "split-layout parts";
+      fitStatus.textContent = `All ${parts} fit the usable bed (${formatMm(view.printability.usable.x)} × ${formatMm(view.printability.usable.y)} × ${formatMm(view.printability.usable.z)}).`;
     } else {
       fitStatus.textContent =
         view.printability.problems[0] ?? "One or more parts overflow the bed.";
@@ -1116,6 +1119,22 @@ export function mountApp(root: HTMLElement): void {
 
   function fillSplitBanner(host: HTMLElement, view: SessionView): void {
     host.replaceChildren();
+    const splitPack = chosenSplitPack();
+    if (splitPack !== undefined && view.printability !== undefined) {
+      const fits = view.printability.fits;
+      host.className = `split-banner ${fits ? "is-single" : "is-split"}`;
+      host.append(
+        el("strong", {
+          text: fits ? "Split layout fits this bed" : "Split layout is too big",
+        }),
+        el("p", {
+          text: fits
+            ? `All ${splitPack.parts.length} parts fit. Turn long parts on the bed by the angle shown for each part.`
+            : `The split layout needs a bed of ${formatMm(splitPack.bedMm, 0)} × ${formatMm(splitPack.bedMm, 0)} or larger, with a 3 mm margin.`,
+        }),
+      );
+      return;
+    }
     const split = view.split;
     if (split === undefined) {
       host.className = `${host.className.replace(/ is-\w+/g, "")} split-banner`;
@@ -1159,7 +1178,7 @@ export function mountApp(root: HTMLElement): void {
       host.append(
         el("p", {
           class: "ready-made-split",
-          text: `A split layout for ${readyMade.bedMm} mm beds is ready to download under STL Downloads. ${readyMade.printed ? "" : "It has not been printed yet."}`.trim(),
+          text: `A split layout for ${readyMade.bedMm} mm beds is available: choose Split under STL Downloads. ${readyMade.printed ? "" : "It has not been printed yet."}`.trim(),
         }),
       );
     }
@@ -1191,6 +1210,17 @@ export function mountApp(root: HTMLElement): void {
 
   function currentBakedPack(): PresetMeshPack | undefined {
     return packForLayout(currentBakedPacks(), stlLayoutId);
+  }
+
+  /** The chosen split pack: its parts differ from the estimated full-size ones. */
+  function chosenSplitPack(): PresetMeshPack | undefined {
+    const pack = currentBakedPack();
+    return pack?.layoutId === "split" ? pack : undefined;
+  }
+
+  function currentView(): SessionView {
+    const pack = chosenSplitPack();
+    return evaluateSession(state, pack === undefined ? undefined : packPartBoxes(pack));
   }
 
   function renderCadBadge(): void {
@@ -1462,6 +1492,7 @@ export function mountApp(root: HTMLElement): void {
       return;
     }
     stlLayoutId = layoutId;
+    plate = 0;
     render();
     // render() rebuilt the buttons, so give keyboard users their place back.
     must<HTMLButtonElement>(stlContents, `[data-stl-layout="${layoutId}"]`).focus();
@@ -1630,12 +1661,12 @@ export function mountApp(root: HTMLElement): void {
   must<HTMLElement>(root, "#bed-controls").addEventListener("input", readBed);
 
   must<HTMLButtonElement>(root, "#plate-prev").addEventListener("click", () => {
-    const plates = evaluateSession(state).layout?.plates ?? 1;
+    const plates = currentView().layout?.plates ?? 1;
     plate = (plate - 1 + plates) % Math.max(plates, 1);
     render();
   });
   must<HTMLButtonElement>(root, "#plate-next").addEventListener("click", () => {
-    const plates = evaluateSession(state).layout?.plates ?? 1;
+    const plates = currentView().layout?.plates ?? 1;
     plate = (plate + 1) % Math.max(plates, 1);
     render();
   });

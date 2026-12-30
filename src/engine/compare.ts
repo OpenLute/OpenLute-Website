@@ -8,6 +8,7 @@ import {
   checkPrintability,
   layoutPrintPlates,
   type BedSize,
+  type PartBox,
 } from "./printability";
 import { analyzeCentrelineSplit } from "./split";
 import type { LuteParams } from "./types";
@@ -73,12 +74,14 @@ function metricValue(params: LuteParams, key: CompareMetricKey): number {
 /**
  * Exact parameter and derived-metric deltas between the current configuration
  * and a comparison baseline, plus plate count and bed-fit / split status.
+ * `currentParts` replaces the estimated parts of the current configuration.
  */
 export function compareConfigurations(
   current: LuteParams,
   baseline: LuteParams,
   bed: BedSize = DEFAULT_BED,
   margin: number = DEFAULT_MARGIN,
+  currentParts?: readonly PartBox[],
 ): ComparisonReport {
   const metrics: CompareMetric[] = COMPARE_METRIC_KEYS.map((key) => {
     const currentValue = metricValue(current, key);
@@ -93,11 +96,17 @@ export function compareConfigurations(
     };
   });
 
-  const currentPrint = checkPrintability(current, bed, margin);
+  const currentPrint = checkPrintability(current, bed, margin, currentParts);
   const baselinePrint = checkPrintability(baseline, bed, margin);
   const currentSplit = analyzeCentrelineSplit(current, bed, margin);
   const baselineSplit = analyzeCentrelineSplit(baseline, bed, margin);
-  const currentLayout = layoutPrintPlates(current, bed, margin);
+  const currentLayout = layoutPrintPlates(
+    current,
+    bed,
+    margin,
+    undefined,
+    currentParts,
+  );
   const baselineLayout = layoutPrintPlates(baseline, bed, margin);
 
   metrics.push({
@@ -114,7 +123,7 @@ export function compareConfigurations(
     status: {
       currentFits: currentPrint.fits,
       baselineFits: baselinePrint.fits,
-      currentNeedsCentrelineSplit: currentSplit.needed,
+      currentNeedsCentrelineSplit: currentParts === undefined && currentSplit.needed,
       baselineNeedsCentrelineSplit: baselineSplit.needed,
       currentPlates: currentLayout.plates,
       baselinePlates: baselineLayout.plates,
