@@ -1,5 +1,5 @@
 /**
- * Load a baked 16-part FreeCAD / OpenLute STL pack into a Three.js group.
+ * Load a baked OpenLute STL pack into a Three.js group.
  *
  * Upstream STLs are millimetres, X tail→nut, Y centreline, Z = 0 on the
  * soundboard, playing side facing −Z (bowl / neck / pegbox in +Z). The
@@ -7,6 +7,7 @@
  * is rotated by π about X: (x, y, z) → (x, −y, −z).
  */
 import * as THREE from "three";
+import { unzipSync } from "three/examples/jsm/libs/fflate.module.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import type { BodyPartTag } from "../engine";
 import { disposeObject3D } from "./body3d-scene";
@@ -89,6 +90,10 @@ export function parseStlGeometry(data: ArrayBuffer | string): THREE.BufferGeomet
   return geometry;
 }
 
+export function presetPackKey(pack: PresetMeshPack): string {
+  return `${pack.presetId}/${pack.layoutId}`;
+}
+
 export interface LoadedStlPart {
   readonly asset: PresetPartAsset;
   readonly geometry: THREE.BufferGeometry;
@@ -130,30 +135,27 @@ export function stlGroupBounds(group: THREE.Object3D): THREE.Box3 {
   return new THREE.Box3().setFromObject(group);
 }
 
-async function fetchPartGeometry(
-  asset: PresetPartAsset,
-  fetchImpl: typeof fetch,
-  baseUrl: string,
-): Promise<LoadedStlPart> {
-  const url = presetAssetUrl(asset.file, baseUrl);
-  const response = await fetchImpl(url);
-  if (!response.ok) {
-    throw new Error(`failed to load STL ${asset.file} (${response.status})`);
-  }
-  return {
-    asset,
-    geometry: parseStlGeometry(await response.arrayBuffer()),
-  };
-}
-
+/**
+ * The viewer reads the same zip that the page offers for download: the raw
+ * STLs of one pack are about 14 MB, and the zip is about a third of that.
+ */
 async function loadPackUncached(
   pack: PresetMeshPack,
   fetchImpl: typeof fetch,
   baseUrl: string,
 ): Promise<THREE.Group> {
-  const loaded = await Promise.all(
-    pack.parts.map((asset) => fetchPartGeometry(asset, fetchImpl, baseUrl)),
-  );
+  const response = await fetchImpl(presetAssetUrl(pack.zipFile, baseUrl));
+  if (!response.ok) {
+    throw new Error(`failed to load ${pack.zipFile} (${response.status})`);
+  }
+  const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+  const loaded = pack.parts.map((asset): LoadedStlPart => {
+    const bytes = files[asset.file.split("/").pop() ?? ""];
+    if (bytes === undefined) {
+      throw new Error(`${pack.zipFile} has no ${asset.file}`);
+    }
+    return { asset, geometry: parseStlGeometry(bytes.slice().buffer) };
+  });
   return assemblePresetStlGroup(pack, loaded);
 }
 
@@ -162,15 +164,16 @@ export function loadPresetStlGroup(
   fetchImpl: typeof fetch = fetch,
   baseUrl: string = viteBaseUrl(),
 ): Promise<THREE.Group> {
-  const cached = groupCache.get(pack.presetId);
+  const cacheKey = presetPackKey(pack);
+  const cached = groupCache.get(cacheKey);
   if (cached !== undefined) {
     return cached;
   }
   const pending = loadPackUncached(pack, fetchImpl, baseUrl).catch((error) => {
-    groupCache.delete(pack.presetId);
+    groupCache.delete(cacheKey);
     throw error;
   });
-  groupCache.set(pack.presetId, pending);
+  groupCache.set(cacheKey, pending);
   return pending;
 }
 

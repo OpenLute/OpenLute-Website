@@ -12,7 +12,9 @@ async function expectUnmodifiedPreset(page: Page, preset: string): Promise<void>
   );
   await expect(page.getByTestId("stl-download-zip")).toHaveAttribute(
     "href",
-    new RegExp(`/${preset}_all_stls\\.zip$`),
+    preset === "R7"
+      ? /\/OL-R1_fusion-original_all_stls\.zip$/
+      : new RegExp(`/${preset}_all_stls\\.zip$`),
   );
   await expect(page.getByTestId("stl-custom-note")).toHaveCount(0);
 }
@@ -885,16 +887,19 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
   await expect(page.getByTestId("stl-downloads")).toBeVisible();
   await expect(page.getByTestId("stl-download-zip")).toHaveAttribute(
     "href",
-    /presets\/r7\/R7_all_stls\.zip$/,
+    /presets\/r7\/fusion\/OL-R1_fusion-original_all_stls\.zip$/,
   );
+  await expect(page.getByTestId("stl-layout-fusion")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByTestId("stl-status")).toContainText("Printed and strung");
   await expect(page.getByTestId("stl-download-zip")).toContainText(
     "Download all 16 STLs (.zip)",
   );
   const zipHref = await page.getByTestId("stl-download-zip").getAttribute("href");
   expect(zipHref).toBeTruthy();
   await expectWorkingDownload(page, zipHref ?? "");
-  const zipResponse = await page.request.get(zipHref ?? "");
-  expect((await zipResponse.body()).byteLength).toBe(1_479_232);
   await page.getByTestId("stl-part-list").locator("summary").click();
   await expect(page.getByTestId("stl-part-BowlBottom")).toBeVisible();
   await expect(page.getByTestId("stl-part-StrapHandle")).toBeVisible();
@@ -902,10 +907,15 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
     .getByTestId("stl-part-BowlBottom")
     .locator("a")
     .getAttribute("href");
-  expect(bowlHref).toMatch(/presets\/r7\/R7_BowlBottom\.stl$/);
+  expect(bowlHref).toMatch(/presets\/r7\/fusion\/OL_R1_Bowl-Bot\.stl$/);
+  const strapHref = await page
+    .getByTestId("stl-part-StrapHandle")
+    .locator("a")
+    .getAttribute("href");
+  await expectWorkingDownload(page, strapHref ?? "");
   await expectWorkingDownload(page, bowlHref ?? "");
   const bowlResponse = await page.request.get(bowlHref ?? "");
-  expect((await bowlResponse.body()).byteLength).toBe(928_184);
+  expect((await bowlResponse.body()).byteLength).toBe(84 + 14_480 * 50);
   await expect(page.getByTestId("stl-attribution")).toContainText("CERN-OHL-S-2.0");
   await expect(page.getByTestId("stl-attribution")).toContainText(
     "official OpenLute OL-R1 (R7) design",
@@ -1108,4 +1118,66 @@ test("baked CAD STL presets preview, download, and fall back after a tweak", asy
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
   expect(consoleErrors, consoleErrors.join("\n")).toEqual([]);
+});
+
+test("travel presets offer a split layout marked as not printed", async ({ page }) => {
+  test.setTimeout(120_000);
+  const zipRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".zip")) {
+      zipRequests.push(request.url());
+    }
+  });
+  await page.goto("/");
+  await page.getByTestId("preset-R8").click();
+  await expect(page.getByTestId("stl-layouts")).toHaveCount(0);
+
+  for (const preset of ["R6-travel", "R7-travel"]) {
+    await page.getByTestId(`preset-${preset}`).click();
+    await page.getByTestId("stl-layout-full").click();
+    await expectUnmodifiedPreset(page, preset);
+    await expect(page.getByTestId("stl-download-zip")).toContainText("all 16 STLs");
+
+    const split = page.getByTestId("stl-layout-split");
+    await expect(split).toHaveText("Split (220 mm)");
+    await split.click();
+    await expect(split).toHaveAttribute("aria-pressed", "true");
+    await expect(split).toBeFocused();
+    await expect(page.getByTestId("stl-status")).toContainText("21 parts");
+    await expect(page.getByTestId("stl-status")).toContainText("Not printed yet");
+    const zip = page.getByTestId("stl-download-zip");
+    await expect(zip).toContainText("Download all 21 STLs (.zip)");
+    const href = (await zip.getAttribute("href")) ?? "";
+    expect(href).toContain(`${preset}-split-220_all_stls.zip`);
+    await expectWorkingDownload(page, href);
+    await expect(
+      page.getByTestId("stl-attribution").getByRole("link", { name: "Source files" }),
+    ).toHaveAttribute("href", /\/tree\/[0-9a-f]{40}\/.*-course-travel\/.*\/bed-220$/);
+  }
+
+  // The model is a multi-MB download, so the 2D page must not fetch it.
+  expect(zipRequests).toEqual([]);
+  await page.getByTestId("outline-mode-3d").click();
+  await expect(page.getByTestId("cad-status-badge")).toHaveText("CAD STL (21 parts)", {
+    timeout: 45_000,
+  });
+  mkdirSync(ARTIFACT_DIR, { recursive: true });
+  await page.getByTestId("body3d-canvas").screenshot({
+    path: `${ARTIFACT_DIR}/r7_travel_split_stl.png`,
+  });
+  await page.getByTestId("stl-downloads").screenshot({
+    path: `${ARTIFACT_DIR}/stl_split_panel.png`,
+  });
+
+  await page.getByTestId("stl-layout-full").click();
+  await expect(page.getByTestId("cad-status-badge")).toHaveText("CAD STL (16 parts)", {
+    timeout: 45_000,
+  });
+
+  await expect(page.locator(".ready-made-split")).toHaveCount(0);
+  await page.locator("#bed-width").fill("220");
+  await page.locator("#bed-depth").fill("220");
+  await expect(page.getByTestId("split-banner")).toContainText(
+    "ready to download under STL Downloads",
+  );
 });

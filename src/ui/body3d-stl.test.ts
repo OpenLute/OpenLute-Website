@@ -1,8 +1,9 @@
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { strFromU8, unzipSync } from "three/examples/jsm/libs/fflate.module.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FREECAD_TO_WORKSHOP_ROTATION_X,
   assemblePresetStlGroup,
@@ -11,6 +12,7 @@ import {
   materialForPartTag,
   materialForPresetPart,
   parseStlGeometry,
+  presetPackKey,
   stlGroupBounds,
 } from "./body3d-stl";
 import { parsePresetMeshManifest, type PresetMeshPack } from "./preset-stl";
@@ -20,16 +22,14 @@ const manifest = parsePresetMeshManifest(
   JSON.parse(readFileSync(join(repoRoot, "public/presets/manifest.json"), "utf8")),
 );
 
-function packFor(presetId: keyof typeof manifest.presets): PresetMeshPack {
-  const pack = manifest.presets[presetId];
-  if (pack === undefined) {
-    throw new Error(`missing ${presetId} pack`);
-  }
-  return pack;
-}
+const allPacks = Object.values(manifest.presets).flat();
 
 function r7Pack(): PresetMeshPack {
-  return packFor("r7");
+  const pack = manifest.presets.r7?.[0];
+  if (pack === undefined) {
+    throw new Error("missing r7 pack");
+  }
+  return pack;
 }
 
 function binaryStlAt(z: number): ArrayBuffer {
@@ -126,9 +126,8 @@ describe("FreeCAD STL assembly", () => {
     }
   });
 
-  it("matches on-disk STL and zip sizes for every baked pack", () => {
-    for (const presetId of ["r7", "r8", "r6-travel", "r7-travel", "r7-slim"] as const) {
-      const pack = packFor(presetId);
+  it("matches on-disk STL and zip sizes for every pack", () => {
+    for (const pack of allPacks) {
       const zipPath = join(repoRoot, "public/presets", pack.zipFile);
       expect(statSync(zipPath).size).toBe(pack.zipSizeBytes);
       for (const part of pack.parts) {
@@ -138,32 +137,42 @@ describe("FreeCAD STL assembly", () => {
     }
   });
 
-  it("pins the R7 0.1 mm pack to the baked FreeCAD byte totals", () => {
-    const pack = r7Pack();
-    expect(pack.zipFile).toBe("r7/R7_all_stls.zip");
-    expect(pack.zipSizeBytes).toBe(1_479_232);
-    expect(pack.parts.reduce((sum, part) => sum + part.sizeBytes, 0)).toBe(4_020_744);
+  it("zips the same bytes it serves, plus a note on source and status", () => {
+    for (const pack of allPacks) {
+      const files = unzipSync(
+        readFileSync(join(repoRoot, "public/presets", pack.zipFile)),
+      );
+      expect(Object.keys(files)).toHaveLength(pack.parts.length + 1);
+      const readme = strFromU8(files["README.txt"] ?? new Uint8Array());
+      expect(readme).toContain(pack.source);
+      expect(readme).toContain(pack.status);
+      expect(readme).toContain("CERN-OHL-S-2.0");
+      for (const part of pack.parts) {
+        const served = readFileSync(join(repoRoot, "public/presets", part.file));
+        const zipped = files[part.file.split("/").pop() ?? ""];
+        expect(zipped !== undefined && served.equals(zipped), part.file).toBe(true);
+      }
+    }
   });
 
-  it.each(["r7", "r8", "r6-travel", "r7-travel", "r7-slim"] as const)(
-    "loads the real 16-part %s pack and lands the bowl in −Z",
-    async (presetId) => {
-      const pack = packFor(presetId);
-      const fetchImpl: typeof fetch = async (input) => {
-        const url = String(input);
-        const relative = url.replace(/^.*\/presets\//, "");
+  it.each(allPacks.map((pack) => [presetPackKey(pack), pack] as const))(
+    "loads the real %s pack, with the bowl in −Z",
+    async (_key, pack) => {
+      const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+        const relative = String(input).replace(/^.*\/presets\//, "");
         const bytes = readFileSync(join(repoRoot, "public/presets", relative));
         return new Response(bytes, { status: 200 });
-      };
+      });
       const group = await loadPresetStlGroup(pack, fetchImpl, "/");
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
       expect(group.rotation.x).toBe(Math.PI);
-      expect(group.children).toHaveLength(16);
+      expect(group.children.map((child) => child.name)).toEqual(
+        pack.parts.map((part) => part.id),
+      );
       const bounds = stlGroupBounds(group);
       expect(bounds.max.x - bounds.min.x).toBeGreaterThan(450);
       expect(bounds.min.z).toBeLessThan(-100);
       expect(bounds.max.z).toBeGreaterThan(-1);
-      const bowl = group.getObjectByName("BowlBottom");
-      expect(bowl).toBeInstanceOf(THREE.Mesh);
       const cached = await loadPresetStlGroup(pack, fetchImpl, "/");
       expect(cached).toBe(group);
     },
