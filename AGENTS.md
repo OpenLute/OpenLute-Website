@@ -27,8 +27,8 @@ Keep this engine faithful to those sources.
   assembles the STL packs, one per preset layout. Unmodified `R7`, `R8`,
   `R6-travel`, `R7-travel`, and `R7-slim` preview those meshes and offer STL / zip
   downloads; any slider tweak falls back to the live parametric group. The bed
-  check uses the measured parts in the manifest for the split layout, and
-  estimated full-size parts otherwise.
+  check and its drawing use the parts measured into the manifest for unmodified
+  presets, and estimated parts after a tweak.
 - `src/docs/ol-r1/` — verbatim upstream OpenLute documents (see
   `src/docs/SOURCE.md`); do not edit or reformat them. `src/ui/markdown.ts` parses
   them to plain data and `src/ui/docs-view.ts` renders the "Build Guide & Docs"

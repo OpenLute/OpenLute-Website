@@ -18,6 +18,8 @@ export interface PartBox {
   readonly name: string;
   readonly size: { readonly x: number; readonly y: number; readonly z: number };
   readonly cornersXY: readonly Point2[];
+  /** Real shape for drawing: loops for the edge and holes, same frame. */
+  readonly shapeXY?: readonly (readonly Point2[])[];
   /** Body / taper centreline in the same XY frame as `cornersXY`. */
   readonly centreline?: readonly [Point2, Point2];
 }
@@ -631,6 +633,7 @@ export interface PlacedPart {
   readonly x: number;
   readonly y: number;
   readonly cornersXY: readonly Point2[];
+  readonly shapeXY?: readonly (readonly Point2[])[];
   readonly splitGuide?: readonly [Point2, Point2];
 }
 
@@ -689,6 +692,12 @@ export function layoutPrintPlates(
     const local = rotated.map(
       (corner) => [corner[0] - bounds.minX, corner[1] - bounds.minY] as Point2,
     );
+    const localShape = part.shapeXY?.map((loop) =>
+      loop.map((point) => {
+        const [x, y] = rotatePoint(point, fit.degrees);
+        return [x - bounds.minX, y - bounds.minY] as Point2;
+      }),
+    );
     const localGuide =
       part.centreline === undefined
         ? undefined
@@ -707,6 +716,7 @@ export function layoutPrintPlates(
       height,
       degrees: fit.degrees,
       local,
+      localShape,
       localGuide,
       area: fit.width * fit.depth,
     };
@@ -755,6 +765,9 @@ export function layoutPrintPlates(
       cornersXY: part.local.map(
         (corner) => [corner[0] + originX, corner[1] + originY] as Point2,
       ),
+      shapeXY: part.localShape?.map((loop) =>
+        loop.map(([x, y]) => [x + originX, y + originY] as Point2),
+      ),
       splitGuide:
         part.localGuide === undefined
           ? undefined
@@ -777,17 +790,17 @@ export function layoutPrintPlates(
 }
 
 /**
- * Bed fit of every part. `readyParts` replaces the parts estimated from `p`,
- * for a layout whose real parts are known and already cut to size.
+ * Bed fit of every part, estimated from `p` unless `boxes` is given.
+ * `cutToSize` marks a layout that is already split, so it needs no further cut.
  */
 export function checkPrintability(
   p: LuteParams,
   bed: BedSize = DEFAULT_BED,
   margin: number = DEFAULT_MARGIN,
-  readyParts?: readonly PartBox[],
+  boxes: readonly PartBox[] = estimateParts(p),
+  cutToSize: boolean = false,
 ): PrintabilityReport {
   const usable = usableBed(bed, margin);
-  const boxes = readyParts ?? estimateParts(p);
   const parts: PartFit[] = [];
   const problems: string[] = [];
 
@@ -810,8 +823,7 @@ export function checkPrintability(
     }
   }
 
-  const split =
-    readyParts === undefined && needsCentrelineSplit(p.body_width, bed, margin);
+  const split = !cutToSize && needsCentrelineSplit(p.body_width, bed, margin);
   const warnings: string[] = [];
   if (split) {
     warnings.push(

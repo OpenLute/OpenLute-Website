@@ -143,7 +143,138 @@ function convexHull(points) {
   return [...chain(sorted), ...chain(sorted.toReversed())];
 }
 
-/** Outline on the bed and height of a binary STL, as it lies in the file. */
+const CELL_MM = 0.25;
+const SIMPLIFY_MM = 0.2;
+const MIN_LOOP_MM2 = 1;
+
+/** Mark the grid cells whose centre is under a triangle, seen from above. */
+function rasterize(points, minX, minY, columns, rows) {
+  const filled = new Uint8Array(columns * rows);
+  const eps = 1e-6;
+  for (let i = 0; i < points.length; i += 3) {
+    const triangle = [points[i], points[i + 1], points[i + 2]].map(([x, y]) => [
+      (x - minX) / CELL_MM - 0.5,
+      (y - minY) / CELL_MM - 0.5,
+    ]);
+    const ys = triangle.map(([, y]) => y);
+    const firstRow = Math.max(Math.ceil(Math.min(...ys) - eps), 0);
+    const lastRow = Math.min(Math.floor(Math.max(...ys) + eps), rows - 1);
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      let left = Infinity;
+      let right = -Infinity;
+      for (let k = 0; k < 3; k += 1) {
+        const [ax, ay] = triangle[k];
+        const [bx, by] = triangle[(k + 1) % 3];
+        if (row < Math.min(ay, by) - eps || row > Math.max(ay, by) + eps) {
+          continue;
+        }
+        const ends =
+          Math.abs(by - ay) < eps
+            ? [ax, bx]
+            : [ax + Math.min(Math.max((row - ay) / (by - ay), 0), 1) * (bx - ax)];
+        left = Math.min(left, ...ends);
+        right = Math.max(right, ...ends);
+      }
+      const from = Math.max(Math.ceil(left - eps), 0);
+      const to = Math.min(Math.floor(right + eps), columns - 1);
+      if (from <= to) {
+        filled.fill(1, row * columns + from, row * columns + to + 1);
+      }
+    }
+  }
+  return filled;
+}
+
+/** Closed loops around the filled cells: outer edges and holes. */
+function traceLoops(filled, columns, rows) {
+  const at = (x, y) =>
+    x >= 0 && y >= 0 && x < columns && y < rows && filled[y * columns + x] === 1;
+  const next = new Map();
+  const edge = (x0, y0, x1, y1) => {
+    const key = y0 * (columns + 1) + x0;
+    next.set(key, [...(next.get(key) ?? []), [x1, y1]]);
+  };
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < columns; x += 1) {
+      if (!at(x, y)) {
+        continue;
+      }
+      if (!at(x, y - 1)) edge(x, y, x + 1, y);
+      if (!at(x + 1, y)) edge(x + 1, y, x + 1, y + 1);
+      if (!at(x, y + 1)) edge(x + 1, y + 1, x, y + 1);
+      if (!at(x - 1, y)) edge(x, y + 1, x, y);
+    }
+  }
+  const loops = [];
+  for (const start of next.keys()) {
+    while ((next.get(start) ?? []).length > 0) {
+      const loop = [];
+      let key = start;
+      do {
+        const point = next.get(key).pop();
+        loop.push(point);
+        key = point[1] * (columns + 1) + point[0];
+      } while (key !== start);
+      loops.push(loop);
+    }
+  }
+  return loops;
+}
+
+function loopArea(loop) {
+  return Math.abs(
+    loop.reduce((sum, [x, y], i) => {
+      const [nx, ny] = loop[(i + 1) % loop.length];
+      return sum + (x * ny - nx * y) / 2;
+    }, 0),
+  );
+}
+
+/** Douglas-Peucker on an open run of points; keeps both ends. */
+function simplify(points, tolerance) {
+  const keep = new Set([0, points.length - 1]);
+  const stack = [[0, points.length - 1]];
+  while (stack.length > 0) {
+    const [from, to] = stack.pop();
+    const [ax, ay] = points[from];
+    const dx = points[to][0] - ax;
+    const dy = points[to][1] - ay;
+    const length = Math.hypot(dx, dy);
+    let worst = tolerance;
+    let index = -1;
+    for (let i = from + 1; i < to; i += 1) {
+      const px = points[i][0] - ax;
+      const py = points[i][1] - ay;
+      const off =
+        length === 0 ? Math.hypot(px, py) : Math.abs(px * dy - py * dx) / length;
+      if (off > worst) {
+        worst = off;
+        index = i;
+      }
+    }
+    if (index !== -1) {
+      keep.add(index);
+      stack.push([from, index], [index, to]);
+    }
+  }
+  return points.filter((_, i) => keep.has(i));
+}
+
+function simplifyLoop(loop, tolerance) {
+  const [x0, y0] = loop[0];
+  const distances = loop.map(([x, y]) => Math.hypot(x - x0, y - y0));
+  const far = distances.indexOf(Math.max(...distances));
+  return [
+    ...simplify(loop.slice(0, far + 1), tolerance).slice(0, -1),
+    ...simplify([...loop.slice(far), loop[0]], tolerance).slice(0, -1),
+  ];
+}
+
+/**
+ * What the bed check needs from a binary STL, as the part lies in the file:
+ * its exact convex outline and height for the fit, and its shape seen from
+ * above, holes included, for the drawing.
+ */
 function measureStl(bytes, fileName) {
   const triangles = bytes.length >= 84 ? bytes.readUInt32LE(80) : 0;
   if (triangles === 0 || bytes.length !== 84 + triangles * 50) {
@@ -162,10 +293,23 @@ function measureStl(bytes, fileName) {
     }
   }
   const round = (value) => Math.round(value * 100) / 100;
-  return {
-    outline: convexHull(points.map(([x, y]) => [round(x), round(y)])),
-    heightMm: round(maxZ - minZ),
-  };
+  const outline = convexHull(points.map(([x, y]) => [round(x), round(y)]));
+  const xs = outline.map(([x]) => x);
+  const ys = outline.map(([, y]) => y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const columns = Math.ceil((Math.max(...xs) - minX) / CELL_MM);
+  const rows = Math.ceil((Math.max(...ys) - minY) / CELL_MM);
+  const shape = traceLoops(rasterize(points, minX, minY, columns, rows), columns, rows)
+    .filter((loop) => loopArea(loop) * CELL_MM ** 2 >= MIN_LOOP_MM2)
+    .map((loop) =>
+      simplifyLoop(loop, SIMPLIFY_MM / CELL_MM).map(([x, y]) => [
+        round(minX + x * CELL_MM),
+        round(minY + y * CELL_MM),
+      ]),
+    )
+    .filter((loop) => loop.length >= 3);
+  return { outline, shape, heightMm: round(maxZ - minZ) };
 }
 
 function buildLayout(config, preset, layout) {

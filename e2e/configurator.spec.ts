@@ -46,6 +46,9 @@ test("configurator renders, switches presets, and updates live", async ({ page }
     page.getByRole("heading", { name: "Parameter configurator" }),
   ).toBeVisible();
   await expectUnmodifiedPreset(page, "R7");
+  await expect(page.getByTestId("availability-note")).toContainText(
+    "only the presets can be downloaded",
+  );
   await expect(page.getByTestId("metric-neck_length")).toHaveText("238.6 mm");
   await expect(page.getByTestId("metric-pegbox_length")).toHaveText("185 mm");
   await expect(page.getByTestId("outline-svg")).toBeVisible();
@@ -525,6 +528,8 @@ test("print-bed preview draws curved part silhouettes on every plate", async ({
 
   await page.goto("/");
   await expect(page.getByTestId("bed-svg")).toBeVisible();
+  // The real part shapes replace the estimates once the manifest is in.
+  await expectUnmodifiedPreset(page, "R7");
 
   const seen = new Set<string>();
   const plateLabel = page.getByTestId("plate-label");
@@ -592,11 +597,8 @@ test("print-bed preview draws curved part silhouettes on every plate", async ({
     }
   }
   await expect(page.getByTestId("bed-polygon-SoundboardBottom")).toBeVisible();
-  const points = await page
-    .getByTestId("bed-polygon-SoundboardBottom")
-    .getAttribute("points");
-  expect(points).toBeTruthy();
-  expect((points ?? "").trim().split(/\s+/).length).toBeGreaterThan(8);
+  const path = await page.getByTestId("bed-polygon-SoundboardBottom").getAttribute("d");
+  expect((path ?? "").split("L").length).toBeGreaterThan(8);
 
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.getByTestId("bed-svg").screenshot({
@@ -1190,9 +1192,7 @@ test("travel presets offer a split layout marked as not printed", async ({ page 
     "Split layout fits this bed",
   );
   await expect(page.getByTestId("split-parts")).toBeHidden();
-  await expect(page.getByTestId("bed-fit-status")).toContainText(
-    "All split-layout parts",
-  );
+  await expect(page.getByTestId("bed-fit-status")).toContainText("All 21 parts");
   await expect(page.getByTestId("part-list").locator("li.ok")).toHaveCount(21);
   await expect(page.getByTestId("part-list").locator("li.bad")).toHaveCount(0);
   await page.locator("#bed-width").fill("200");
