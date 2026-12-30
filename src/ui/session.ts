@@ -21,6 +21,7 @@ import {
   type LuteParams,
   type OutlinePoint,
   type ParamOverrides,
+  type PartBox,
   type PrintPlateLayout,
   type PrintabilityReport,
   type ValidationIssue,
@@ -135,7 +136,15 @@ function geometryStatus(params: LuteParams): GeometryCheckStatus[] {
   });
 }
 
-export function evaluateSession(state: SessionState): SessionView {
+/**
+ * `readyParts` are the real parts of a layout that is already cut to size. They
+ * replace the estimated full-size parts in the bed check, and no centreline
+ * split is suggested for them.
+ */
+export function evaluateSession(
+  state: SessionState,
+  readyParts?: readonly PartBox[],
+): SessionView {
   const resolved = resolvePreset(state.preset);
   const presetParams = computeParams(resolved.overrides);
   const merged = resolvePreset(state.preset, state.overrides);
@@ -153,17 +162,17 @@ export function evaluateSession(state: SessionState): SessionView {
   const printability =
     params === undefined
       ? undefined
-      : checkPrintability(params, state.bed, state.margin);
+      : checkPrintability(params, state.bed, state.margin, readyParts);
   const layout =
     params === undefined
       ? undefined
-      : layoutPrintPlates(params, state.bed, state.margin);
+      : layoutPrintPlates(params, state.bed, state.margin, undefined, readyParts);
   const outline =
     params === undefined
       ? []
       : sampleOutline(params.body_length, params.body_width, OUTLINE_SAMPLES);
   const split =
-    params === undefined
+    params === undefined || readyParts !== undefined
       ? undefined
       : analyzeCentrelineSplit(params, state.bed, state.margin);
 
@@ -177,7 +186,13 @@ export function evaluateSession(state: SessionState): SessionView {
   const comparison =
     params === undefined
       ? undefined
-      : compareConfigurations(params, compareParams, state.bed, state.margin);
+      : compareConfigurations(
+          params,
+          compareParams,
+          state.bed,
+          state.margin,
+          readyParts,
+        );
 
   return {
     state,

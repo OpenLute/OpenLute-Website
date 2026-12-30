@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkPrintability, computeParams } from "../engine";
 import {
   bakedPacksForPreset,
   fetchPresetMeshManifest,
   isExactPresetMatch,
   packForLayout,
+  packPartBoxes,
   parsePresetMeshManifest,
   presetAssetUrl,
   presetIdFromName,
@@ -89,6 +91,33 @@ describe("preset STL manifest helpers", () => {
       expect(pack.license).toBe("CERN-OHL-S-2.0");
       expect(pack.status.startsWith("Not printed yet.")).toBe(!pack.printed);
     }
+  });
+
+  it("fits every part on the bed size it states, with a 3 mm margin", () => {
+    const manifest = parsePresetMeshManifest(manifestJson);
+    const params = computeParams({});
+    for (const pack of Object.values(manifest.presets).flat()) {
+      const report = checkPrintability(
+        params,
+        [pack.bedMm, pack.bedMm, 280],
+        3,
+        packPartBoxes(pack),
+      );
+      expect(report.problems, `${pack.presetId}/${pack.layoutId}`).toEqual([]);
+      expect(report.parts).toHaveLength(pack.parts.length);
+    }
+  });
+
+  it("measures the real split parts", () => {
+    const manifest = parsePresetMeshManifest(manifestJson);
+    const split = packForLayout(bakedPacksForPreset(manifest, "R7-travel"), "split");
+    const boxes = new Map(
+      (split === undefined ? [] : packPartBoxes(split)).map((box) => [box.name, box]),
+    );
+    expect(boxes.get("BowlBottomBass")?.size.x).toBeCloseTo(209.0, 1);
+    expect(boxes.get("BowlBottomBass")?.size.y).toBeCloseTo(146.35, 1);
+    expect(boxes.get("Neck")?.size.x).toBeCloseTo(221.9, 1);
+    expect(boxes.get("Pegbox")?.size.z).toBeCloseTo(185, 1);
   });
 
   it("falls back to the default layout when a preset lacks the chosen one", () => {

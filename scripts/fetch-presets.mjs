@@ -121,6 +121,53 @@ function fetchSource(config, folders) {
   }
 }
 
+/** Convex hull (Andrew's monotone chain), counter-clockwise. */
+function convexHull(points) {
+  const sorted = [...new Map(points.map((p) => [`${p[0]},${p[1]}`, p])).values()].sort(
+    (a, b) => a[0] - b[0] || a[1] - b[1],
+  );
+  const chain = (list) => {
+    const out = [];
+    for (const p of list) {
+      while (out.length >= 2) {
+        const [a, b] = out.slice(-2);
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) {
+          break;
+        }
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...chain(sorted), ...chain(sorted.toReversed())];
+}
+
+/** Outline on the bed and height of a binary STL, as it lies in the file. */
+function measureStl(bytes, fileName) {
+  const triangles = bytes.length >= 84 ? bytes.readUInt32LE(80) : 0;
+  if (triangles === 0 || bytes.length !== 84 + triangles * 50) {
+    throw new Error(`${fileName} is not a binary STL`);
+  }
+  const points = [];
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < triangles; i += 1) {
+    for (let vertex = 0; vertex < 3; vertex += 1) {
+      const at = 84 + i * 50 + 12 + vertex * 12;
+      points.push([bytes.readFloatLE(at), bytes.readFloatLE(at + 4)]);
+      const z = bytes.readFloatLE(at + 8);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+  }
+  const round = (value) => Math.round(value * 100) / 100;
+  return {
+    outline: convexHull(points.map(([x, y]) => [round(x), round(y)])),
+    heightMm: round(maxZ - minZ),
+  };
+}
+
 function buildLayout(config, preset, layout) {
   const folder = `${config.root}/${layout.folder}`;
   const source = `${config.repository}/tree/${config.commit}/${folder}`;
@@ -158,6 +205,7 @@ function buildLayout(config, preset, layout) {
       ...part,
       file: `${layout.output}/${fileName}`,
       sizeBytes: bytes.byteLength,
+      ...measureStl(bytes, fileName),
     };
   });
   // A fixed date keeps the zip identical from one build to the next.
@@ -228,7 +276,7 @@ if (isCurrent(inputHash)) {
   // Written last, so an interrupted run is never taken for a finished one.
   writeFileSync(
     manifestPath,
-    `${JSON.stringify({ commit: config.commit, inputHash, presets }, null, 2)}\n`,
+    `${JSON.stringify({ commit: config.commit, inputHash, presets })}\n`,
   );
   rmSync(checkout, { recursive: true, force: true });
   console.log("Preset STLs are ready in public/presets/.");

@@ -1177,7 +1177,38 @@ test("travel presets offer a split layout marked as not printed", async ({ page 
   await expect(page.locator(".ready-made-split")).toHaveCount(0);
   await page.locator("#bed-width").fill("220");
   await page.locator("#bed-depth").fill("220");
-  await expect(page.getByTestId("split-banner")).toContainText(
-    "ready to download under STL Downloads",
+  const banner = page.getByTestId("split-banner");
+  const pill = page.getByTestId("header-bed-pill");
+  await expect(banner).toContainText("choose Split under STL Downloads");
+  await expect(pill).toHaveText("Bed overflow");
+
+  // The bed check follows the chosen layout, not the full-size parts.
+  await page.getByTestId("stl-layout-split").click();
+  await expect(pill).toHaveText("Bed fit OK");
+  await expect(banner).toContainText("Split layout fits this bed");
+  await expect(page.getByTestId("validation-split")).toContainText(
+    "Split layout fits this bed",
   );
+  await expect(page.getByTestId("split-parts")).toBeHidden();
+  await expect(page.getByTestId("bed-fit-status")).toContainText(
+    "All split-layout parts",
+  );
+  await expect(page.getByTestId("part-list").locator("li.ok")).toHaveCount(21);
+  await expect(page.getByTestId("part-list").locator("li.bad")).toHaveCount(0);
+  await page.locator("#bed-width").fill("200");
+  await page.locator("#bed-depth").fill("200");
+  await expect(pill).toHaveText("Bed overflow");
+  await expect(banner).toContainText("Split layout is too big");
+  await page.locator("#bed-width").fill("220");
+  await page.locator("#bed-depth").fill("220");
+
+  await page.getByTestId("stl-layout-full").click();
+  await expect(pill).toHaveText("Bed overflow");
+  await expect(page.getByTestId("part-list").locator("li")).toHaveCount(16);
+
+  // A changed parameter has no ready-made parts, so estimates take over.
+  await page.getByTestId("stl-layout-split").click();
+  await page.getByTestId("slider-string_length").fill("560");
+  await page.getByTestId("slider-string_length").dispatchEvent("input");
+  await expect(page.getByTestId("part-list").locator("li")).toHaveCount(16);
 });

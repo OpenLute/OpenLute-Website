@@ -668,17 +668,18 @@ function boundsOf(points: readonly Point2[]): {
 }
 
 /**
- * Rotate each estimated part by its best Z fit, then shelf-pack the rotated
- * AABBs onto as many printer plates as needed. Pure geometry: no DOM.
+ * Rotate each part by its best Z fit, then shelf-pack the rotated AABBs onto as
+ * many printer plates as needed. Parts are estimated from `p` unless `boxes`
+ * is given. Pure geometry: no DOM.
  */
 export function layoutPrintPlates(
   p: LuteParams,
   bed: BedSize = DEFAULT_BED,
   margin: number = DEFAULT_MARGIN,
   gap: number = 4,
+  boxes: readonly PartBox[] = estimateParts(p),
 ): PrintPlateLayout {
   const usable = usableBed(bed, margin);
-  const boxes = estimateParts(p);
   const prepared = boxes.map((part) => {
     const fit = bestFootprint(part.cornersXY, [usable.x, usable.y]);
     const height = part.size.z;
@@ -775,13 +776,18 @@ export function layoutPrintPlates(
   };
 }
 
+/**
+ * Bed fit of every part. `readyParts` replaces the parts estimated from `p`,
+ * for a layout whose real parts are known and already cut to size.
+ */
 export function checkPrintability(
   p: LuteParams,
   bed: BedSize = DEFAULT_BED,
   margin: number = DEFAULT_MARGIN,
+  readyParts?: readonly PartBox[],
 ): PrintabilityReport {
   const usable = usableBed(bed, margin);
-  const boxes = estimateParts(p);
+  const boxes = readyParts ?? estimateParts(p);
   const parts: PartFit[] = [];
   const problems: string[] = [];
 
@@ -804,7 +810,8 @@ export function checkPrintability(
     }
   }
 
-  const split = needsCentrelineSplit(p.body_width, bed, margin);
+  const split =
+    readyParts === undefined && needsCentrelineSplit(p.body_width, bed, margin);
   const warnings: string[] = [];
   if (split) {
     warnings.push(
