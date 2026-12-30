@@ -99,6 +99,16 @@ h2 {
   margin: 8px 0 0;
 }
 
+.availability-note {
+  max-width: 64ch;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--brass);
+  border-radius: 4px;
+  background: var(--bg-raise);
+  font-size: 13px;
+}
+
 .header-status {
   display: flex;
   gap: 8px;

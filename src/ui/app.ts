@@ -126,6 +126,10 @@ export function mountApp(root: HTMLElement): void {
         class: "lede",
         text: "Tune a printable Renaissance lute, explore presets, 3D models and STL downloads, and follow the OpenLute OL-R1 build docs.",
       }),
+      el("p", { class: "availability-note", "data-testid": "availability-note" }, [
+        el("strong", { text: "For now, only the presets can be downloaded. " }),
+        "Changing a parameter updates the preview, but not the STL files. Building custom lutes on demand is a planned feature.",
+      ]),
     ]),
     el("div", { class: "header-status", id: "header-status" }),
   ]);

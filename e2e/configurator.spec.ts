@@ -46,6 +46,9 @@ test("configurator renders, switches presets, and updates live", async ({ page }
     page.getByRole("heading", { name: "Parameter configurator" }),
   ).toBeVisible();
   await expectUnmodifiedPreset(page, "R7");
+  await expect(page.getByTestId("availability-note")).toContainText(
+    "only the presets can be downloaded",
+  );
   await expect(page.getByTestId("metric-neck_length")).toHaveText("238.6 mm");
   await expect(page.getByTestId("metric-pegbox_length")).toHaveText("185 mm");
   await expect(page.getByTestId("outline-svg")).toBeVisible();
