@@ -217,7 +217,7 @@ export function mountApp(root: HTMLElement): void {
         el("h2", { text: "Parameters" }),
         el("p", {
           class: "panel-note",
-          text: "Sliders follow each parameter’s tested last_ok range. Type past the range to see the recorded failure reason.",
+          text: "Sliders follow each parameter’s range checked in CAD. Type past the range to see the recorded failure reason.",
         }),
       ]),
       el("div", { id: "param-groups", "data-testid": "param-groups" }),
@@ -773,8 +773,8 @@ export function mountApp(root: HTMLElement): void {
           alias === "courses"
             ? `whole number ${COURSES_MIN} to ${COURSES_MAX}`
             : spec.range === undefined
-              ? "no recorded last_ok range"
-              : `tested last_ok ${formatParamValue(spec.range.low, spec.unit)} to ${formatParamValue(spec.range.high, spec.unit)} ${unitLabel(spec.unit)}`;
+              ? "no range checked in CAD"
+              : `checked in CAD from ${formatParamValue(spec.range.low, spec.unit)} to ${formatParamValue(spec.range.high, spec.unit)} ${unitLabel(spec.unit)}`;
         must<HTMLElement>(root, `#meta-${alias}`).textContent =
           `${spec.note} · ${rangeText}`;
         const row = must<HTMLElement>(root, `[data-alias="${alias}"]`);

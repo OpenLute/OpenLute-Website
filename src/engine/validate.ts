@@ -108,7 +108,7 @@ export function validateOverrides(
       issues.push({
         code: "out_of_range",
         alias,
-        message: `${alias}: ${formatNumber(value)} is outside the tested range ${formatNumber(range.low)} to ${formatNumber(range.high)}`,
+        message: `${alias}: ${formatNumber(value)} is outside the range checked in CAD, ${formatNumber(range.low)} to ${formatNumber(range.high)}`,
         ...(reason === undefined ? {} : { reason }),
       });
     }

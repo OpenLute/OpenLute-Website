@@ -41,7 +41,7 @@ describe("bundled OpenLute docs", () => {
     const images = DOC_PAGES.flatMap((page) => parseMarkdown(page.markdown)).filter(
       (block) => block.kind === "image",
     );
-    expect(images).toHaveLength(1);
+    expect(images).toHaveLength(2);
     for (const image of images) {
       const local = DOC_IMAGES.get(image.src);
       expect(local).toBeDefined();
@@ -54,8 +54,8 @@ describe("bundled OpenLute docs", () => {
     expect(resolveDocLink("LICENSE", `${OPENLUTE_REPO_URL}/blob/main/SAFETY.md`)).toBe(
       `${OPENLUTE_REPO_URL}/blob/main/LICENSE`,
     );
-    expect(resolveDocLink("../../../CONTRIBUTING.md", README)).toBe(
-      `${OPENLUTE_REPO_URL}/blob/main/CONTRIBUTING.md`,
+    expect(resolveDocLink("original-fusion/", README)).toBe(
+      `${OPENLUTE_REPO_URL}/blob/main/instruments/renaissance/OL-R1/7-course/original-fusion/`,
     );
     expect(resolveDocLink("https://example.com/a", README)).toBe(
       "https://example.com/a",

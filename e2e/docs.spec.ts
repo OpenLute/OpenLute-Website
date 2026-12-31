@@ -44,7 +44,12 @@ test("Build Guide & Docs renders the bundled OL-R1 documents", async ({
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
   const overview = page.getByRole("tabpanel", { name: "Overview (OL-R1)" });
-  await expect(overview).toContainText("OpenLute Renaissance Design 1");
+  await expect(overview).toContainText("Both versions are experimental");
+  await expect(overview.locator("table tbody tr")).toHaveCount(2);
+  await expect(overview).not.toContainText(/\*\*|`|\|/);
+  await page
+    .getByTestId("docs-panel")
+    .screenshot({ path: "test-results/docs_overview_desktop.png" });
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
 
   await page.getByRole("tab", { name: "Build Guide" }).click();

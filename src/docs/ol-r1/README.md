@@ -1,70 +1,35 @@
-# OL-R1 — 7-Course Renaissance Lute
+# OL-R1: 7-Course Renaissance Lute
 
-**OpenLute Renaissance Design 1 — 7-Course**
+**This is the official OL-R1 design** (preset R7): 7 courses, 596 mm string length.
 
-OL-R1 is the first Renaissance lute design developed as part of the OpenLute project.
+![R7 from the front and back](images/assembled.png)
 
-This design is intended to provide a playable, reproducible lute that can be fabricated using commonly available 3D-printing equipment and materials.
+## Status: experimental
 
-## Status
+| Version | Printed | Strung |
+|---|---|---|
+| [Fusion original](original-fusion/) | Yes | Yes, one lute. It has held string tension for a few months |
+| FreeCAD version (`cad/`, `printable/`) | Not yet | Not yet |
 
-**Experimental**
+**Recommended print for now: the [Fusion original](original-fusion/printable/).** The plan
+is to move to the FreeCAD version, which we expect to be similar. In CAD, its parts match
+the Fusion STLs to within about 0.25 mm, except for spots on the pegbox that differ by up
+to about 0.7 mm. That is a shape comparison, not a strength test.
 
-OL-R1 is an experimental design that is being actively built and tested. Dimensions, materials, construction methods, and other aspects of the design may change as testing and development continue.
+Both versions are experimental. The one Fusion lute hasn't deformed so far, with periodic
+tune-ups, but we don't know yet how it holds up long term.
 
-Builders are encouraged to share their experiences, identify problems, and suggest improvements.
+## Files
 
-## About the Design
+- [`original-fusion/`](original-fusion/): the original Fusion 360 file and its STLs
+- [`cad/`](cad/): the FreeCAD model
+- [`printable/bed-305/`](printable/bed-305/): STLs from the FreeCAD model. The largest part
+  needs a bed of about 300 × 300 mm.
+- [`documentation/`](documentation/): build guide, hardware and materials. It uses the Fusion
+  part names.
+- [`print-settings/`](print-settings/): tested printer and part sizes, for the Fusion original
 
-OL-R1 is designed around the construction of a Renaissance-style lute while taking advantage of modern digital fabrication.
+Use parts from one version only. Mixing Fusion and FreeCAD parts has not been tried.
 
-The design files in this directory represent the current development of the 7-course configuration.
-
-The design is intended to be:
-
-* 3D printable
-* Reproducible by other builders
-* Open to modification and experimentation
-* Documented sufficiently for others to build and evaluate
-
-## Design Files
-
-Design files for OL-R1 will be organized within this directory.
-
-As the project develops, files may include:
-
-* **CAD source** — editable source design files
-* **Printable files** — STL or other manufacturing-ready files
-* **Documentation** — build and assembly information
-* **Print settings** — recommended manufacturing parameters
-* **Hardware** — required hardware and components
-
-See the individual directories for the current files and documentation.
-
-## Building OL-R1
-
-A complete build will require more than the printed components.
-
-Builders should expect to use appropriate:
-
-* Filament and other materials
-* Strings
-* Hardware
-* Adhesives
-* Tools
-* 3D-printing equipment
-
-Detailed requirements and build instructions will be documented as the design progresses.
-
-## Development
-
-OL-R1 is developed through a combination of CAD design, physical prototyping, testing, and community feedback.
-
-If you build an OL-R1, feedback and build experience are valuable contributions to the project.
-
-Please see the main repository's [CONTRIBUTING.md](../../../CONTRIBUTING.md) for information about contributing.
-
----
-
-**OpenLute**
-Open-source lute designs for builders, musicians, and makers.
+A lute is under significant string tension: build and use it at your own risk. Build
+reports are welcome.

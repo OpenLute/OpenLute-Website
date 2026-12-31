@@ -16,6 +16,14 @@ describe("parseInline", () => {
     ]);
   });
 
+  it("parses code, also inside a link, without reading its contents", () => {
+    expect(parseInline("[`cad/`](cad/) `**x**`")).toEqual([
+      { kind: "link", href: "cad/", children: [{ kind: "code", text: "cad/" }] },
+      text(" "),
+      { kind: "code", text: "**x**" },
+    ]);
+  });
+
   it("keeps raw HTML as literal text", () => {
     const html = '<img src="x" onerror="alert(1)">';
     expect(parseInline(html)).toEqual([text(html)]);
@@ -29,6 +37,17 @@ describe("parseMarkdown", () => {
       paragraph("one two"),
       { kind: "rule" },
       { kind: "image", alt: "alt", src: "a.jpg" },
+    ]);
+  });
+
+  it("parses a table and carries on after it", () => {
+    expect(parseMarkdown("| A | B |\n|---|---:|\n| 1 | **2** |\n\nafter")).toEqual([
+      {
+        kind: "table",
+        header: [[text("A")], [text("B")]],
+        rows: [[[text("1")], [{ kind: "strong", children: [text("2")] }]]],
+      },
+      paragraph("after"),
     ]);
   });
 
