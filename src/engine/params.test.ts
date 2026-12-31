@@ -5,6 +5,7 @@ import {
   REFERENCE_PARAMS,
   bridgeHoles,
   computeParams,
+  dowelHoles,
   isCoursesCount,
   nutStrings,
   pegHoles,
@@ -34,7 +35,7 @@ describe("computeParams OL-R1 reference", () => {
     expect(p.frets_to_body).toBeCloseTo(7.719235457250597, 12);
   });
 
-  it("passes the four pure geometry checks at the reference", () => {
+  it("passes the pure geometry checks at the reference", () => {
     const p = REFERENCE_PARAMS;
     expect(pegHoles(p)).toHaveLength(13);
     expect(nutStrings(p)).toHaveLength(13);
@@ -79,5 +80,23 @@ describe("preset derived geometry", () => {
     expect(p.body_length).toBe(399.47);
     expect(p.body_width).toBe(268.95);
     expect(p.pegbox_length).toBeCloseTo(161.69, 10);
+  });
+
+  it("lowers the neck dowels only on the thin 6-course neck", () => {
+    for (const name of ["R7", "R7-slim", "R7-travel", "R8"]) {
+      const p = computeParams(resolvePreset(name).overrides);
+      expect(dowelHoles(p)).toEqual([
+        { y: -8.67, z: 14.17 },
+        { y: 8.67, z: 14.17 },
+      ]);
+    }
+    const p = computeParams(resolvePreset("R6-travel").overrides);
+    expect(p.dowel_z).toBeCloseTo(11.06, 2);
+    expect(() => dowelHoles(p)).not.toThrow();
+  });
+
+  it("refuses a neck too thin for the dowels", () => {
+    const thin = computeParams({ courses: 6, nut_course_pitch: 8.21 });
+    expect(() => dowelHoles(thin)).toThrow(/too thin for the dowels/);
   });
 });

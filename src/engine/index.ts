@@ -18,6 +18,7 @@ export {
   editableNames,
   courseY,
   nutExpected,
+  dowelHoles,
   pegHoles,
   nutStrings,
   bridgeHoles,

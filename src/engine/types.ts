@@ -33,6 +33,8 @@ export interface LuteParams {
   dovetail_half_shoulder_neg: number;
   dowel_radius: number;
   dowel_y: number;
+  dowel_max_z: number;
+  dowel_back_drop: number;
   dowel_z: number;
   neck_dowel_depth: number;
   neck_end_x: number;

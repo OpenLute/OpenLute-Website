@@ -137,6 +137,23 @@ export interface PegHole {
   z: number;
 }
 
+/** Plastic left under a dowel bore in the pegbox, where it runs closest to the tongue. */
+const DOWEL_MIN_FLOOR = 1.5;
+
+/** Neck-to-pegbox dowel centres; throws ParamError if the neck is too thin for them. */
+export function dowelHoles(p: LuteParams): PegHole[] {
+  const floor = p.dowel_z - p.dowel_radius - p.tongue_top_z;
+  if (floor < DOWEL_MIN_FLOOR) {
+    throw new ParamError(
+      `the neck is ${p.neck_width_end.toFixed(2)} wide at the pegbox, too thin for the dowels: they would be ${floor.toFixed(2)} from the pegbox bottom, less than ${DOWEL_MIN_FLOOR.toFixed(1)}; check nut_course_pitch and neck_margin_end`,
+    );
+  }
+  return [
+    { y: -p.dowel_y, z: p.dowel_z },
+    { y: p.dowel_y, z: p.dowel_z },
+  ];
+}
+
 /** Peg-hole centres in order; throws ParamError if they don't fit. */
 export function pegHoles(p: LuteParams): PegHole[] {
   const courses = Math.trunc(p.courses);
@@ -240,6 +257,7 @@ export function roseSpan(p: LuteParams): { lo: number; hi: number } {
 }
 
 export const GEOMETRY_CHECKS = [
+  { name: "dowel_holes", check: dowelHoles },
   { name: "peg_holes", check: pegHoles },
   { name: "nut_strings", check: nutStrings },
   { name: "bridge_holes", check: bridgeHoles },

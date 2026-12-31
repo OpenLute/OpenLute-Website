@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/OpenLute/OpenLute",
-  "commit": "82a0ac6aebe2c7734a6cc06a5b3d7cf401a043ba",
+  "commit": "03a434d578819fe9c444a81e562962ec7cda041d",
   "root": "instruments/renaissance/OL-R1",
   "license": "CERN-OHL-S-2.0",
   "presets": [
