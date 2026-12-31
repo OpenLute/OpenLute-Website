@@ -895,7 +895,9 @@ test("R7 CAD STL assembly, downloads, and live-preview fallback", async ({ page 
     "aria-pressed",
     "true",
   );
-  await expect(page.getByTestId("stl-status")).toContainText("Printed and strung");
+  await expect(page.getByTestId("stl-status")).toContainText(
+    "Experimental. One lute has been built from these files.",
+  );
   await expect(page.getByTestId("stl-download-zip")).toContainText(
     "Download all 16 STLs (.zip)",
   );

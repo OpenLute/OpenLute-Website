@@ -18,7 +18,7 @@
           "zip": "OL-R1_fusion-original_all_stls.zip",
           "bedMm": 300,
           "printed": true,
-          "status": "Printed and strung. It has held string tension for months."
+          "status": "Experimental. One lute has been built from these files. It has held string tension for a few months without deforming, with periodic tune-ups. That is only one lute over a short time, so we don't know yet how it holds up long term."
         },
         {
           "id": "full",

@@ -68,6 +68,7 @@ export interface DocImage {
 
 /** Images served from `public/docs/`, keyed by the `src` used upstream. */
 export const DOC_IMAGES: ReadonlyMap<string, DocImage> = new Map([
+  ["images/assembled.png", { file: "ol-r1_assembled.png", width: 1374, height: 1522 }],
   [
     "soundboard_braces.jpg",
     { file: "soundboard_braces.jpg", width: 814, height: 1086 },
@@ -80,10 +81,6 @@ export function docsAssetUrl(file: string, baseUrl: string = viteBaseUrl()): str
 
 /** Absolute https URL for a document link, or undefined when it is not safe. */
 export function resolveDocLink(href: string, sourceUrl: string): string | undefined {
-  // The upstream README is one `../` short of the repository root here.
-  if (href === "../../../CONTRIBUTING.md") {
-    return `${BLOB_URL}CONTRIBUTING.md`;
-  }
   if (!URL.canParse(href, sourceUrl)) {
     return undefined;
   }

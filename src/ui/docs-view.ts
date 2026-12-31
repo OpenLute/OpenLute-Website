@@ -16,6 +16,9 @@ function renderInline(nodes: readonly MarkdownInline[], page: DocPage): Node[] {
     if (node.kind === "text") {
       return document.createTextNode(node.text);
     }
+    if (node.kind === "code") {
+      return el("code", { text: node.text });
+    }
     const children = renderInline(node.children, page);
     if (node.kind === "strong") {
       return el("strong", {}, children);
@@ -38,6 +41,31 @@ function renderBlock(block: MarkdownBlock, page: DocPage): Node {
       return el("p", {}, renderInline(block.children, page));
     case "rule":
       return el("hr");
+    case "table":
+      return el("div", { class: "docs-table" }, [
+        el("table", {}, [
+          el("thead", {}, [
+            el(
+              "tr",
+              {},
+              block.header.map((cell) =>
+                el("th", { scope: "col" }, renderInline(cell, page)),
+              ),
+            ),
+          ]),
+          el(
+            "tbody",
+            {},
+            block.rows.map((row) =>
+              el(
+                "tr",
+                {},
+                row.map((cell) => el("td", {}, renderInline(cell, page))),
+              ),
+            ),
+          ),
+        ]),
+      ]);
     case "image": {
       const image = DOC_IMAGES.get(block.src);
       if (image === undefined) {
@@ -104,7 +132,7 @@ function renderPage(page: DocPage): Node[] {
 function renderAttribution(): HTMLElement {
   return el("div", { class: "docs-attribution", "data-testid": "docs-attribution" }, [
     el("p", {}, [
-      "Documentation and photo from ",
+      "Documentation and pictures from ",
       externalLink(OPENLUTE_REPO_URL, ["OpenLute/OpenLute"]),
       " (",
       externalLink(OL_R1_SOURCE_URL, ["instruments/renaissance/OL-R1/7-course/"]),
