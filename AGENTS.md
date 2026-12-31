@@ -38,18 +38,18 @@ Keep this engine faithful to those sources.
 
 Engine modules:
 
-| File              | Role                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| `presets.ts`      | `R7`, `R8`, `R6-travel`, `R7-travel`, `R7-slim`; `RENAMED`; `resolvePreset`              |
-| `limits.ts`       | tested ranges from `data/param-limits.json`                                              |
-| `params.ts`       | OL-R1 defaults, derived formulas, `pegHoles` / `nutStrings` / `bridgeHoles` / `roseSpan` |
-| `validate.ts`     | `validateOverrides` structured issues                                                    |
-| `outline.ts`      | clamped cubic B-spline + `sampleOutline`                                                 |
-| `body3d.ts`       | pure 3D lute mesh: soundboard deck, ribbed bowl, neck/pegbox, rose, bridge, split plane  |
-| `printability.ts` | estimated part boxes, Z-rotation bed fit, centreline-split flag                          |
-| `split.ts`        | centreline-split analysis, half-part fit, overflow, minimum unsplit bed width            |
-| `compare.ts`      | signed parameter / derived-metric / plate / bed-fit deltas against a baseline            |
-| `cli.ts`          | `python3 -m openlute.build --preset …` command text                                      |
+| File              | Role                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `presets.ts`      | `R7`, `R8`, `R6-travel`, `R7-travel`, `R7-slim`; `RENAMED`; `resolvePreset`                             |
+| `limits.ts`       | tested ranges from `data/param-limits.json`                                                             |
+| `params.ts`       | OL-R1 defaults, derived formulas, `dowelHoles` / `pegHoles` / `nutStrings` / `bridgeHoles` / `roseSpan` |
+| `validate.ts`     | `validateOverrides` structured issues                                                                   |
+| `outline.ts`      | clamped cubic B-spline + `sampleOutline`                                                                |
+| `body3d.ts`       | pure 3D lute mesh: soundboard deck, ribbed bowl, neck/pegbox, rose, bridge, split plane                 |
+| `printability.ts` | estimated part boxes, Z-rotation bed fit, centreline-split flag                                         |
+| `split.ts`        | centreline-split analysis, half-part fit, overflow, minimum unsplit bed width                           |
+| `compare.ts`      | signed parameter / derived-metric / plate / bed-fit deltas against a baseline                           |
+| `cli.ts`          | `python3 -m openlute.build --preset …` command text                                                     |
 
 ## Verification
 

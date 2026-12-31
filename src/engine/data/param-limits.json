@@ -41,9 +41,9 @@
   "nut_course_pitch": {
     "reference": 9.12,
     "down": {
-      "last_ok": 4.56,
-      "first_fail": null,
-      "reason": null
+      "last_ok": 8.208,
+      "first_fail": 7.295999999999999,
+      "reason": "rejected: the neck is 53.53 wide at the pegbox, too thin for the dowels: they would be 1.07 from the pegbox bottom, less than 1.5; check nut_course_pitch and neck_margin_end"
     },
     "up": {
       "last_ok": 18.24,

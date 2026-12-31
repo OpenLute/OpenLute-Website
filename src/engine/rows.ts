@@ -189,7 +189,18 @@ export const PARAM_ROWS: readonly ParamRow[] = [
     note: "dowel centre offset from centreline",
     value: 8.67,
   },
-  { alias: "dowel_z", kind: "const", note: "dowel centre height", value: 14.17 },
+  {
+    alias: "dowel_max_z",
+    kind: "const",
+    note: "OL-R1's dowel centre height; never higher",
+    value: 14.17,
+  },
+  {
+    alias: "dowel_back_drop",
+    kind: "const",
+    note: "dowel centre at least this far below the neck back's crown at the end face",
+    value: 7.8,
+  },
   {
     alias: "neck_dowel_depth",
     kind: "const",
@@ -235,6 +246,12 @@ export const PARAM_ROWS: readonly ParamRow[] = [
     kind: "derived",
     note: "",
     value: "=neck_width_end * neck_height_ratio_end",
+  },
+  {
+    alias: "dowel_z",
+    kind: "derived",
+    note: "dowel centre height; lower on a thin neck, so the bores stay inside its back",
+    value: "=min(dowel_max_z, neck_height_end - dowel_back_drop)",
   },
   {
     alias: "neck_taper",

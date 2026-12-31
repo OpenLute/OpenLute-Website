@@ -27,6 +27,7 @@ export function evaluateDerived(v: MutableLuteParams): MutableLuteParams {
   v.neck_half_end = v.neck_width_end / 2;
   v.neck_height_heel = v.neck_width_heel * v.neck_height_ratio_heel;
   v.neck_height_end = v.neck_width_end * v.neck_height_ratio_end;
+  v.dowel_z = Math.min(v.dowel_max_z, v.neck_height_end - v.dowel_back_drop);
   v.neck_taper = (v.neck_half_heel - v.neck_half_end) / (v.neck_end_x - v.neck_heel_x);
   v.tongue_half_start = v.neck_half_end;
   v.tongue_half_front = v.neck_half_end - v.neck_taper * v.pegbox_depth;
