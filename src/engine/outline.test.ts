@@ -36,6 +36,24 @@ describe("outline B-spline", () => {
     expect(last?.y).toBeCloseTo(0.263649 * (291.6 / 2), 10);
   });
 
+  it("widens the end for a wide neck and leaves the rest of the body alone", () => {
+    const plain = sampleOutlineSide(433.11, 291.6, 401);
+    const wide = sampleOutlineSide(433.11, 291.6, 401, 6);
+    const shifts = plain.map((point, i) => (wide[i]?.y ?? NaN) - point.y);
+    expect(wide.map((point) => point.x)).toEqual(plain.map((point) => point.x));
+    expect(shifts[shifts.length - 1]).toBeCloseTo(6, 9);
+    for (let i = 1; i < shifts.length; i += 1) {
+      expect((shifts[i] ?? NaN) - (shifts[i - 1] ?? NaN)).toBeGreaterThanOrEqual(-1e-9);
+    }
+    plain.forEach((point, i) => {
+      if (point.x < 200) {
+        expect(shifts[i]).toBeLessThan(0.1);
+      }
+    });
+    const closed = sampleOutline(433.11, 291.6, 401, 6);
+    expect(closed.slice(0, 401)).toEqual(wide);
+  });
+
   it("builds a closed outline that is symmetric about Y", () => {
     const n = 21;
     const closed = sampleOutline(433.11, 291.6, n);

@@ -54,7 +54,7 @@ describe("preset STL manifest helpers", () => {
         21,
         false,
       ],
-      ["r7-travel", "full", "r7-travel/R7-travel_all_stls.zip", 16, true],
+      ["r7-travel", "full", "r7-travel/R7-travel_all_stls.zip", 16, false],
       [
         "r7-travel",
         "split",

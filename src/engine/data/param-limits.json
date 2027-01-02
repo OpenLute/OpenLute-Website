@@ -59,9 +59,9 @@
       "reason": null
     },
     "up": {
-      "last_ok": 21.25005,
-      "first_fail": 28.3334,
-      "reason": "solids BowlTop 2"
+      "last_ok": 28.3334,
+      "first_fail": null,
+      "reason": null
     }
   },
   "neck_margin_heel": {

@@ -164,24 +164,6 @@ export const PARAM_ROWS: readonly ParamRow[] = [
     note: "shoulder is an arc in plan, centred on the centreline beyond the shoulder",
     value: 935.0,
   },
-  {
-    alias: "dovetail_half_heel",
-    kind: "const",
-    note: "dovetail flank half-width at the heel face",
-    value: 37.93,
-  },
-  {
-    alias: "dovetail_half_shoulder_pos",
-    kind: "const",
-    note: "+Y flank half-width at the shoulder",
-    value: 18.44,
-  },
-  {
-    alias: "dovetail_half_shoulder_neg",
-    kind: "const",
-    note: "-Y flank half-width at the shoulder",
-    value: 20.19,
-  },
   { alias: "dowel_radius", kind: "const", note: "1/4 in rod holes", value: 3.5 },
   {
     alias: "dowel_y",
@@ -234,6 +216,24 @@ export const PARAM_ROWS: readonly ParamRow[] = [
       "=string_spread_bridge + (string_spread_nut - string_spread_bridge) * (neck_end_x - string_bridge_x) / string_length + neck_margin_end",
   },
   { alias: "neck_half_heel", kind: "derived", note: "", value: "=neck_width_heel / 2" },
+  {
+    alias: "dovetail_half_heel",
+    kind: "derived",
+    note: "dovetail flank half-width at the heel face (37.93 at the reference)",
+    value: "=neck_width_heel * 37.93 / 78.01",
+  },
+  {
+    alias: "dovetail_half_shoulder_pos",
+    kind: "derived",
+    note: "+Y flank half-width at the shoulder (18.44 at the reference)",
+    value: "=neck_width_heel * 18.44 / 78.01",
+  },
+  {
+    alias: "dovetail_half_shoulder_neg",
+    kind: "derived",
+    note: "-Y flank half-width at the shoulder (20.19 at the reference)",
+    value: "=neck_width_heel * 20.19 / 78.01",
+  },
   { alias: "neck_half_end", kind: "derived", note: "", value: "=neck_width_end / 2" },
   {
     alias: "neck_height_heel",
@@ -621,6 +621,19 @@ export const PARAM_ROWS: readonly ParamRow[] = [
     value: "=fretboard_start_x",
   },
   { alias: "soundboard_half", kind: "derived", note: "", value: "=body_width / 2" },
+  {
+    alias: "body_end_lip",
+    kind: "const",
+    note: "body end at least this far outside the neck, per side",
+    value: 0.09,
+  },
+  {
+    alias: "body_end_widen",
+    kind: "derived",
+    note: "widens the outline's end per side (outline.ts); 0 at the reference",
+    value:
+      "=max(0, neck_half_heel - neck_taper * neck_heel_inset + body_end_lip - soundboard_half * 0.263649)",
+  },
   {
     alias: "soundboard_face_z",
     kind: "derived",
@@ -1070,8 +1083,8 @@ export const PARAM_ROWS: readonly ParamRow[] = [
   {
     alias: "bowl_tip_r",
     kind: "derived",
-    note: "radius at the bowl tip (28.92 at the reference); scales with the outline's end",
-    value: "=soundboard_half * 0.198354",
+    note: "radius at the bowl tip (28.92 at the reference); follows the outline's end",
+    value: "=soundboard_half * 0.198354 + body_end_widen",
   },
   {
     alias: "bowl_block_inset",

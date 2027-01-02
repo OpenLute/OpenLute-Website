@@ -53,6 +53,7 @@ export {
   type ValidationCode,
 } from "./validate";
 export {
+  OUTLINE_END_POLES,
   OUTLINE_POLES,
   OUTLINE_KNOTS,
   OUTLINE_MULTS,

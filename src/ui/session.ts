@@ -171,7 +171,12 @@ export function evaluateSession(
   const outline =
     params === undefined
       ? []
-      : sampleOutline(params.body_length, params.body_width, OUTLINE_SAMPLES);
+      : sampleOutline(
+          params.body_length,
+          params.body_width,
+          OUTLINE_SAMPLES,
+          params.body_end_widen,
+        );
   const split =
     params === undefined || cutToSize
       ? undefined
@@ -183,6 +188,7 @@ export function evaluateSession(
     compareParams.body_length,
     compareParams.body_width,
     OUTLINE_SAMPLES,
+    compareParams.body_end_widen,
   );
   const comparison =
     params === undefined

@@ -22,7 +22,12 @@ function meshFor(
   mesh: LuteBodyMesh;
 } {
   const params = computeParams(resolvePreset(name).overrides);
-  const outline = sampleOutline(params.body_length, params.body_width, 96);
+  const outline = sampleOutline(
+    params.body_length,
+    params.body_width,
+    96,
+    params.body_end_widen,
+  );
   const mesh = buildLuteBodyMesh({
     params,
     outline,
@@ -139,7 +144,12 @@ describe("lute body 3D mesh", () => {
 
   it("lofts the soundboard on the B-spline outline at z = 0", () => {
     const { params, mesh } = meshFor("R7");
-    const outline = sampleOutline(params.body_length, params.body_width, 96);
+    const outline = sampleOutline(
+      params.body_length,
+      params.body_width,
+      96,
+      params.body_end_widen,
+    );
     expect(mesh.outline.points.length).toBeGreaterThan(outline.length - 2);
     for (const src of outline) {
       const match = mesh.outline.points.some(
@@ -294,7 +304,10 @@ describe("lute body 3D mesh", () => {
       ((params.neck_half_end - params.neck_half_heel) * (tipX - params.neck_heel_x)) /
         (params.neck_end_x - params.neck_heel_x);
     expect(tipBowlHalf).toBeCloseTo(tipNeckHalf, 4);
-    expect(params.bowl_tip_r).toBeCloseTo(params.soundboard_half * 0.198354, 8);
+    expect(params.bowl_tip_r).toBeCloseTo(
+      params.soundboard_half * 0.198354 + params.body_end_widen,
+      8,
+    );
   });
 
   it.each(PRESET_NAMES)("%s pegbox length follows courses", (name) => {

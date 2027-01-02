@@ -119,6 +119,8 @@ export interface LuteParams {
   soundboard_thickness: number;
   soundboard_end_x: number;
   soundboard_half: number;
+  body_end_lip: number;
+  body_end_widen: number;
   soundboard_face_z: number;
   bridge_pair_gap: number;
   bridge_string_offset: number;

@@ -24,6 +24,9 @@ export function evaluateDerived(v: MutableLuteParams): MutableLuteParams {
       v.string_length +
     v.neck_margin_end;
   v.neck_half_heel = v.neck_width_heel / 2;
+  v.dovetail_half_heel = (v.neck_width_heel * 37.93) / 78.01;
+  v.dovetail_half_shoulder_pos = (v.neck_width_heel * 18.44) / 78.01;
+  v.dovetail_half_shoulder_neg = (v.neck_width_heel * 20.19) / 78.01;
   v.neck_half_end = v.neck_width_end / 2;
   v.neck_height_heel = v.neck_width_heel * v.neck_height_ratio_heel;
   v.neck_height_end = v.neck_width_end * v.neck_height_ratio_end;
@@ -81,6 +84,13 @@ export function evaluateDerived(v: MutableLuteParams): MutableLuteParams {
   v.soundboard_split_x = v.body_length * v.soundboard_split_x_ratio;
   v.soundboard_end_x = v.fretboard_start_x;
   v.soundboard_half = v.body_width / 2;
+  v.body_end_widen = Math.max(
+    0,
+    v.neck_half_heel -
+      v.neck_taper * v.neck_heel_inset +
+      v.body_end_lip -
+      v.soundboard_half * 0.263649,
+  );
   v.soundboard_face_z = -v.soundboard_thickness;
   v.bridge_length = v.string_spread_bridge + v.bridge_end_treble + v.bridge_end_bass;
   v.bridge_y = v.bridge_string_offset + (v.bridge_end_treble - v.bridge_end_bass) / 2;
@@ -120,7 +130,7 @@ export function evaluateDerived(v: MutableLuteParams): MutableLuteParams {
   v.top_brace2_length = v.body_width * v.top_brace2_length_ratio;
   v.connector_length = v.body_width * v.connector_length_ratio;
   v.bowl_tip_run = (v.body_length * 9.66) / 433.11;
-  v.bowl_tip_r = v.soundboard_half * 0.198354;
+  v.bowl_tip_r = v.soundboard_half * 0.198354 + v.body_end_widen;
   v.bowl_block_x = v.body_length - v.bowl_block_inset;
   v.bowl_split_x = v.soundboard_split_x + v.bowl_split_offset;
   v.bowl_bar1_x = v.body_length * v.bowl_bar1_x_ratio;

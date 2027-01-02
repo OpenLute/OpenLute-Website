@@ -294,7 +294,12 @@ function bodyOutline(
       return { closed: closeSymmetric(side), side };
     }
   }
-  const side = sampleOutlineSide(params.body_length, params.body_width, samples);
+  const side = sampleOutlineSide(
+    params.body_length,
+    params.body_width,
+    samples,
+    params.body_end_widen,
+  );
   return { closed: closeSymmetric(side), side };
 }
 

@@ -57,6 +57,23 @@ describe("configurator session", () => {
     expect(eight.issues).toEqual([]);
   });
 
+  it("draws the body's end as wide as an 8-course neck", () => {
+    const state = { ...defaultSession(), comparePreset: "R8" };
+    const view = evaluateSession(withOverride(state, "courses", 8, 7));
+    const outlines = [
+      [view.params, view.outline],
+      [view.compareParams, view.compareOutline],
+    ] as const;
+    for (const [p, outline] of outlines) {
+      if (p === undefined) {
+        throw new Error("8 courses should evaluate");
+      }
+      const end = outline.reduce((a, b) => (b.x > a.x ? b : a));
+      const neck = p.fretboard_half_start + p.fretboard_inset;
+      expect(end.y).toBeCloseTo(neck + p.body_end_lip, 9);
+    }
+  });
+
   it("lets other presets change courses without snapping back", () => {
     const r8 = evaluateSession(
       withOverride(withPreset(defaultSession(), "R8"), "courses", 6, 8),
