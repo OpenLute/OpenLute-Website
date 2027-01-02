@@ -12,7 +12,12 @@ import {
 
 function meshFor(name: string, centrelineSplit = false) {
   const params = computeParams(resolvePreset(name).overrides);
-  const outline = sampleOutline(params.body_length, params.body_width, 96);
+  const outline = sampleOutline(
+    params.body_length,
+    params.body_width,
+    96,
+    params.body_end_widen,
+  );
   return buildLuteBodyMesh({ params, outline, centrelineSplit });
 }
 

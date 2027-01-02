@@ -26,6 +26,13 @@ export const OUTLINE_KNOTS: readonly number[] = [
 
 export const OUTLINE_MULTS: readonly number[] = [4, 1, 1, 1, 1, 4];
 
+/**
+ * The last two poles move out together by `body_end_widen` (mm) where the neck is
+ * wider than the body's end: the end keeps its slope, and the outline behind the last
+ * two spline spans stays as it is.
+ */
+export const OUTLINE_END_POLES: readonly number[] = [6, 7];
+
 export const DEGREE = 3;
 
 /** Knot vector with multiplicities expanded: 8 poles, degree 3, 12 knots. */
@@ -39,12 +46,12 @@ export const OUTLINE_KNOT_VECTOR: readonly number[] = OUTLINE_KNOTS.flatMap(
   },
 );
 
-function poleAt(index: number): readonly [number, number] {
+function poleAt(index: number, endShift: number): readonly [number, number] {
   const pole = OUTLINE_POLES[index];
   if (pole === undefined) {
     throw new Error(`missing outline pole ${index}`);
   }
-  return pole;
+  return OUTLINE_END_POLES.includes(index) ? [pole[0], pole[1] + endShift] : pole;
 }
 
 function knotAt(index: number): number {
@@ -57,17 +64,18 @@ function knotAt(index: number): number {
 
 /**
  * Point on the clamped cubic B-spline in ratio space at parameter `u` in 0..1,
- * by de Boor's algorithm. `(x, y)` are ratios of end_x and half.
+ * by de Boor's algorithm. `(x, y)` are ratios of end_x and half. `endShift` moves the
+ * end poles out, as a ratio of half.
  */
-export function bsplinePoint(u: number): OutlinePoint {
+export function bsplinePoint(u: number, endShift = 0): OutlinePoint {
   const startKnot = knotAt(DEGREE);
   const endKnot = knotAt(OUTLINE_KNOT_VECTOR.length - DEGREE - 1);
   if (u <= startKnot) {
-    const pole = poleAt(0);
+    const pole = poleAt(0, endShift);
     return { x: pole[0], y: pole[1] };
   }
   if (u >= endKnot) {
-    const pole = poleAt(OUTLINE_POLES.length - 1);
+    const pole = poleAt(OUTLINE_POLES.length - 1, endShift);
     return { x: pole[0], y: pole[1] };
   }
 
@@ -78,7 +86,7 @@ export function bsplinePoint(u: number): OutlinePoint {
 
   const d: [number, number][] = [];
   for (let j = 0; j <= DEGREE; j += 1) {
-    const pole = poleAt(s - DEGREE + j);
+    const pole = poleAt(s - DEGREE + j, endShift);
     d.push([pole[0], pole[1]]);
   }
 
@@ -105,12 +113,13 @@ export function bsplinePoint(u: number): OutlinePoint {
 /**
  * Closed lute outline in mm: `n` samples on the +Y side from tail to neck,
  * then the mirrored −Y side back to the tail. `bodyLength` is the soundboard
- * end X; `bodyWidth` is the maximum outline width.
+ * end X; `bodyWidth` is the maximum outline width; `widen` is the `body_end_widen` in mm.
  */
 export function sampleOutline(
   bodyLength: number,
   bodyWidth: number,
   n: number,
+  widen = 0,
 ): OutlinePoint[] {
   if (!Number.isInteger(n) || n < 2) {
     throw new Error("sampleOutline n must be an integer >= 2");
@@ -119,7 +128,7 @@ export function sampleOutline(
   const side: OutlinePoint[] = [];
   for (let i = 0; i < n; i += 1) {
     const u = i / (n - 1);
-    const ratio = bsplinePoint(u);
+    const ratio = bsplinePoint(u, widen / half);
     side.push({ x: ratio.x * bodyLength, y: ratio.y * half });
   }
   const mirrored: OutlinePoint[] = [];
@@ -138,6 +147,7 @@ export function sampleOutlineSide(
   bodyLength: number,
   bodyWidth: number,
   n: number,
+  widen = 0,
 ): OutlinePoint[] {
   if (!Number.isInteger(n) || n < 2) {
     throw new Error("sampleOutlineSide n must be an integer >= 2");
@@ -146,7 +156,7 @@ export function sampleOutlineSide(
   const pts: OutlinePoint[] = [];
   for (let i = 0; i < n; i += 1) {
     const u = i / (n - 1);
-    const ratio = bsplinePoint(u);
+    const ratio = bsplinePoint(u, widen / half);
     pts.push({ x: ratio.x * bodyLength, y: ratio.y * half });
   }
   return pts;

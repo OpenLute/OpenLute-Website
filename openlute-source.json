@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/OpenLute/OpenLute",
-  "commit": "03a434d578819fe9c444a81e562962ec7cda041d",
+  "commit": "ce95d6fe0a638003f758b66edb57763c28788421",
   "root": "instruments/renaissance/OL-R1",
   "license": "CERN-OHL-S-2.0",
   "presets": [
@@ -47,7 +47,7 @@
           "zip": "R8_all_stls.zip",
           "bedMm": 300,
           "printed": false,
-          "status": "Not printed yet."
+          "status": "Not printed yet. The joint between the neck and the body changed in January 2027: don't combine neck, bowl or soundboard parts from older files with these."
         }
       ]
     },
@@ -65,7 +65,7 @@
           "zip": "R6-travel_all_stls.zip",
           "bedMm": 275,
           "printed": false,
-          "status": "Not printed yet."
+          "status": "Not printed yet. The joint between the neck and the body changed in January 2027: don't combine neck, bowl or soundboard parts from older files with these."
         },
         {
           "id": "split",
@@ -76,7 +76,7 @@
           "zip": "R6-travel-split-220_all_stls.zip",
           "bedMm": 220,
           "printed": false,
-          "status": "Not printed yet. The large body parts are cut to fit and glued back together. How the extra seams hold up under string tension is untested, so print the full layout if your bed is big enough."
+          "status": "Not printed yet. The large body parts are cut to fit and glued back together. How the extra seams hold up under string tension is untested, so print the full layout if your bed is big enough. The joint between the neck and the body changed in January 2027: don't combine neck, bowl or soundboard parts from older files with these."
         }
       ]
     },
@@ -93,8 +93,8 @@
           "output": "r7-travel",
           "zip": "R7-travel_all_stls.zip",
           "bedMm": 275,
-          "printed": true,
-          "status": "Printed, but not assembled or strung yet."
+          "printed": false,
+          "status": "Not printed yet. An earlier version was printed once, but not assembled. The joint between the neck and the body changed in January 2027: don't combine neck, bowl or soundboard parts from older files with these."
         },
         {
           "id": "split",
@@ -105,7 +105,7 @@
           "zip": "R7-travel-split-220_all_stls.zip",
           "bedMm": 220,
           "printed": false,
-          "status": "Not printed yet. The large body parts are cut to fit and glued back together. How the extra seams hold up under string tension is untested, so print the full layout if your bed is big enough."
+          "status": "Not printed yet. The large body parts are cut to fit and glued back together. How the extra seams hold up under string tension is untested, so print the full layout if your bed is big enough. The joint between the neck and the body changed in January 2027: don't combine neck, bowl or soundboard parts from older files with these."
         }
       ]
     },
@@ -123,7 +123,7 @@
           "zip": "R7-slim_all_stls.zip",
           "bedMm": 275,
           "printed": false,
-          "status": "Not printed yet."
+          "status": "Not printed yet. The joint between the neck and the body changed in January 2027: don't combine neck, bowl or soundboard parts from older files with these."
         }
       ]
     }

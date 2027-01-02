@@ -279,9 +279,12 @@ function trapezoid(
 }
 
 function outlineSideXY(p: LuteParams): Point2[] {
-  return sampleOutlineSide(p.body_length, p.body_width, OUTLINE_SAMPLES).map(
-    (point) => [point.x, point.y] as Point2,
-  );
+  return sampleOutlineSide(
+    p.body_length,
+    p.body_width,
+    OUTLINE_SAMPLES,
+    p.body_end_widen,
+  ).map((point) => [point.x, point.y] as Point2);
 }
 
 function interpolateSideY(side: readonly Point2[], x: number): number {
